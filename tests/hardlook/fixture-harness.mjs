@@ -27,6 +27,15 @@ if (harness === 'opencode') {
   checkOpenCodeContract(JSON.parse(process.env.OPENCODE_CONFIG_CONTENT), args, generation);
   if (generation === 2 && process.env.PWD) process.chdir(process.env.PWD);
 }
+if (harness === 'claude-code') {
+  // Claude Code 2.1.335 validates --json-schema before it reads the prompt. It accepts a schema
+  // with no dialect line or with draft-07, and rejects the 2019-09 and 2020-12 dialects this way.
+  const dialect = JSON.parse(args[args.indexOf('--json-schema') + 1]).$schema;
+  if (dialect !== undefined && dialect !== 'http://json-schema.org/draft-07/schema#') {
+    console.error(`Error: --json-schema is not a valid JSON Schema: no schema with key or ref "${dialect}"`);
+    process.exit(1);
+  }
+}
 const outputSchema =
   harness === 'codex' ? JSON.parse(fs.readFileSync(args[args.indexOf('--output-schema') + 1], 'utf8')) : null;
 if (outputSchema) validateStrictSchema(outputSchema);

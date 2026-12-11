@@ -5,6 +5,11 @@ import { opencodeInvocation, opencodeVersion } from './opencode.mjs';
 
 export const binaries = { opencode: 'opencode', 'claude-code': 'claude', codex: 'codex', cursor: 'agent', pi: 'pi' };
 
+// Claude Code validates --json-schema itself and rejects a dialect line newer than draft-07.
+// The report schema uses only keywords that mean the same without one.
+const claudeSchema = structuredClone(schema);
+delete claudeSchema.$schema;
+
 export const codexSchema = structuredClone(schema);
 const codexFinding = codexSchema.properties.findings.items;
 codexFinding.required.push('reproduction');
@@ -44,7 +49,7 @@ export async function invocation(peer, { repo, prompt, schemaPath, binaryOverrid
         '--setting-sources',
         'user',
         '--json-schema',
-        JSON.stringify(schema),
+        JSON.stringify(claudeSchema),
       ];
       if (peer.model) args.push('--model', peer.model);
       break;

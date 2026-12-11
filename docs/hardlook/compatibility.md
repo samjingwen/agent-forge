@@ -13,12 +13,13 @@ Three different claims are kept separate:
 | --- | --- | --- | --- |
 | OpenCode V1 (latest only) | Yes | Automated | 1.19.5: actual CLI against a loopback model, allowed literal read, literal credentials-fixture.json read denial, validated relocated-bundle report |
 | OpenCode V2 (latest only) | Yes | Automated | 2.2.5: actual CLI/private server against a loopback model, allowed literal read, literal credentials-fixture.json read and synthetic skill denial, validated relocated-bundle report |
-| Claude Code | Yes | Automated | 2.0.76: invocation attempted; harness reports credential rejection |
+| Claude Code | Yes | Automated | 2.1.335: actual CLI returned validated reports for both smoke cases |
 | Codex | Yes | Automated | CLI absent on the development machine |
 | Cursor | Yes | Automated | CLI absent on the development machine |
 | Pi | Yes | Automated | CLI absent on the development machine |
 
 The historical model-review runs used OpenCode 1.18.35 and Claude Code 2.0.76; these are not new support promises for old OpenCode releases.
+The Claude Code 2.0.76 run ended in a credential rejection, so it never exercised the adapter's arguments.
 Missing CLIs are an availability limit, not evidence of failed authentication.
 Each adapter documents its source interface and model/permission assumptions.
 New CLI versions must be exercised before extending native claims.
@@ -45,6 +46,16 @@ Claude's installed executable rejected credentials before returning a review.
 This is not evidence that its credentials expired or that the adapter reviewed
 the fixtures.
 See the [recorded smoke observations](../../evals/hardlook/results/2026-10-11.json).
+
+On 12 December 2026, Claude Code 2.1.335 rejected every review started by Hardlook 0.3.1 before it read the prompt.
+That CLI validates the `--json-schema` argument itself: it accepted a schema with no dialect line or with the draft-07 one, and rejected the 2019-09 and 2020-12 dialects with `no schema with key or ref`.
+The bundled report schema declares the 2020-12 dialect, so each review ended incomplete with a process exit and no diagnosis.
+Hardlook 0.3.2 sends Claude Code the same schema without its dialect line; the schema uses no keyword whose meaning depends on that line.
+It also diagnoses a rejected schema as `unsupported-cli-interface`.
+With that change the smoke evaluation completed for both cases: the reviewer reported the introduced subtraction defect as an act-on error, and returned one noted observation and no act-on finding for the clean equivalent change.
+The protocol fixture for Claude Code now rejects the same dialect lines as the real CLI, so the tests fail if the adapter sends one again.
+This is native acceptance of the invocation and a two-case smoke check, not a model-quality benchmark.
+See the [recorded observations](../../evals/hardlook/results/2026-12-12.json).
 
 The no-mistakes recipe is source-targeted at v1.84.0. Standalone field conversion
 is executable-tested; end-to-end gate verification is recorded here when run.

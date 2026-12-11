@@ -121,7 +121,7 @@ export function execute(
 function diagnose(text) {
   if (/invalid api key|not logged in|authentication failed|login required/i.test(text))
     return 'harness-reported-credential-rejection';
-  if (/unknown option|unrecognized (?:option|argument)|unexpected argument/i.test(text))
+  if (/unknown option|unrecognized (?:option|argument)|unexpected argument|not a valid JSON Schema/i.test(text))
     return 'unsupported-cli-interface';
   if (/model.*(?:not found|not available)|unknown model/i.test(text)) return 'model-unavailable';
   if (/rate.limit|throttl|\b429\b/i.test(text)) return 'throttled';
