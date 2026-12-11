@@ -26,6 +26,11 @@ Its optional Python linter has no third-party dependencies and remains bundled w
 Its docs, tests, and manual evaluation cases live in `docs/plainspoken/`, `tests/plainspoken/`, and `evals/plainspoken/`.
 The linter is an optional text check, not a repository-wide writing gate or a rewrite-fidelity validator.
 
+Material Design Spec follows the same self-contained skill boundary in `skills/material-design-spec/`.
+It bundles Google's Material 3 token files unchanged as data, with their Apache-2.0 license, and a dependency-free Node helper that reads them as text.
+Its docs, tests, and manual evaluation cases live in `docs/material-design-spec/`, `tests/material-design-spec/`, and `evals/material-design-spec/`.
+The helper never uses the network; refreshing the token files, or the facts read from the specification, is a maintainer task described in its [refresh procedure](material-design-spec/upstream-refresh.md).
+
 The OpenCode helper targets [OpenCode v2](https://opencode.ai/v2/docs/plugins/): `plugins` is an array, and relative plugin paths resolve against the configuration file.
 [Skill source paths](https://opencode.ai/v2/docs/skills/) resolve relative to the active working directory instead.
 The helper prints absolute paths to avoid that ambiguity.

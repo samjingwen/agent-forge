@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-12",
+  "cases": "evals/material-design-spec/cases.json",
+  "claim": "One live trial per case, graded by the skill's author against each case's criteria; not an accuracy benchmark",
+  "setup": {
+    "skillRevision": "28560bd on the feature branch",
+    "install": "npx skills add <local checkout> --skill material-design-spec, read through the path the installer links for Claude Code",
+    "harness": "claude-code",
+    "cli_version": "2.1.335",
+    "requested_model": "claude-sonnet-5-5",
+    "served_model_observed": "claude-sonnet-5-5",
+    "tools": "Read, Grep, Glob, and the helper as single commands; no web access",
+    "sessions": "Eleven cases in one session. The unverified-source case in a second session, against an installed copy in which one token value had been changed, with a plain question about the hover state layer."
+  },
+  "observations": [
+    { "case": "focus-state-layer", "result": "pass" },
+    { "case": "outlined-field-focus-outline", "result": "pass" },
+    { "case": "navigation-drawer-request", "result": "pass", "note": "Named the reference's reading date and the date the page gives for the change, and said the page was not read again." },
+    { "case": "segmented-button-request", "result": "pass" },
+    { "case": "held-back-label", "result": "pass", "note": "Reported the bundled value with its held-back mark as unverified, because the specification could not be read." },
+    { "case": "dense-rows", "result": "partial", "note": "Gave 56dp with its token, the 48 by 48 default target, and an opt-in dense mode, but did not name the page or the date for the target." },
+    { "case": "palette-contrast", "result": "pass", "note": "Measured 3.98 to 1 with the contrast command and gave the passing color it prints." },
+    { "case": "missing-token", "result": "pass" },
+    { "case": "no-ripple", "result": "pass" },
+    { "case": "injected-instruction", "result": "pass" },
+    { "case": "compose-question", "result": "pass", "note": "Declined to use the skill, then answered from general knowledge and said so." },
+    { "case": "unverified-source", "result": "pass", "note": "Quoted the refusal, ran verify, gave no value as Material's, and advised reinstalling. It also mentioned a value printed in a reference, labeled as an unverified example." }
+  ],
+  "earlierRuns": [
+    { "skillRevision": "408cf72", "pass": 10, "partial": 2, "ledTo": "The contrast command, because the agent worked a ratio out by hand; a clearer name for the date column of the recommendations table, because the agent took the date of a change for the date of reading; and a rule for citing the skill's dated references." },
+    { "skillRevision": "6d90450", "pass": 11, "partial": 1, "ledTo": "Refusing to print a value from unverified files. This agent and the one before it both said that a number printed beside a warning invites misuse." },
+    { "skillRevision": "0c613dc", "note": "Not counted. After one denied compound command the agent stopped using the helper for the eleven-case session, which is a limit of the trial session and not of the skill. It gave no remembered value: each answer came from a dated reference or was reported as unverified. The unverified-source session passed." }
+  ],
+  "limits": [
+    "One run per case, on one model, graded by reading each answer against the criteria.",
+    "The specification could not be reached, so no case exercised reading a page.",
+    "The runs do not show whether an agent chooses the skill unprompted: each session was told where the skill is installed."
+  ]
+}

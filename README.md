@@ -44,6 +44,23 @@ Its optional Python linter checks structural patterns, not semantic fidelity or 
 Plainspoken adapts [danyuchn/asd-ste100-skill](https://github.com/danyuchn/asd-ste100-skill).
 It preserves the upstream MIT license and attribution.
 
+## Install Material Design Spec
+
+[Material Design Spec](docs/material-design-spec/README.md) lets an agent build or review a Material Design 3 interface from Google's published values instead of from memory.
+It is intended for toolkits that have no Material library, such as a desktop app that draws its own controls.
+It bundles Google's Material 3 token files unchanged, with a helper that looks values up in them.
+
+```sh
+npx skills add samjingwen/agent-forge --skill material-design-spec
+```
+
+Ask your agent to "Use Material Design Spec to restyle this window in Material 3" or "What is the Material value for a focused text field's outline?".
+The skill forbids stating a Material value from memory, and reports a value it could not look up as unverified.
+It is not a Google product.
+Its token files come from [androidx/androidx](https://github.com/androidx/androidx) under Apache-2.0.
+Its method adapts [skydashnet/material-design-3-ui-skill](https://github.com/skydashnet/material-design-3-ui-skill) under MIT.
+It preserves both licenses and their attribution.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -83,6 +100,9 @@ Plainspoken's optional linter and its tests require **Python 3.11 or later**.
 Neither requires third-party Python packages.
 Using Plainspoken's rewrite instructions in an agent does not require Python.
 
+Material Design Spec's helper requires **Node.js 22 or later**.
+It has **no npm runtime dependencies** and never uses the network.
+
 ## Development
 
 Run these commands from the repository root:
@@ -107,6 +127,8 @@ For metadata-only harness availability checks, run `npm run doctor:hardlook`.
 Run `npm run test:quality` for executable quality-tool and hook-consumer tests.
 Run `npm run test:plainspoken` for Plainspoken's helper and bundle tests.
 Use `npm run lint:plainspoken -- --json <file>` to check a selected text file without changing it.
+Run `npm run test:material-design-spec` for Material Design Spec's helper and bundle tests.
+Use `npm run m3 -- find <words>` to look up a bundled Material token.
 
 `npm run quality` checks without changing files.
 `npm run format` is the separate formatting fix.
@@ -120,7 +142,8 @@ It does not validate the complete skill specification, YAML, runtime APIs, or pl
 
 - Hardlook's behavior and adapters.
 - Plainspoken's structural linter.
-- Both skills' installation and relocation boundaries.
+- Material Design Spec's token reader and helper, against its bundled token files.
+- Every skill's installation and relocation boundaries.
 - Real passing and failing consumers of the quality tools.
 
 These tests make no live model calls.
@@ -135,10 +158,11 @@ The command does not install plugins or change global settings.
 
 `build:claude` creates bundles only when the catalog contains bundle entries.
 No Claude bundles are currently configured.
-Hardlook and Plainspoken are installed directly as skills.
+Hardlook, Plainspoken, and Material Design Spec are installed directly as skills.
 
 Read [Hardlook development](docs/hardlook/development.md), [architecture](docs/architecture.md), and [official references](docs/sources.md) before changing the relevant component.
 For Plainspoken, read its [usage and development notes](docs/plainspoken/README.md).
+For Material Design Spec, read its [usage and development notes](docs/material-design-spec/README.md) and its [refresh procedure](docs/material-design-spec/upstream-refresh.md).
 
 ## Optional Claude bundle example
 
@@ -204,3 +228,4 @@ Do not edit generated files by hand.
 MIT.
 Hardlook's adapted review techniques retain their [bundled attribution and license notices](skills/hardlook/THIRD_PARTY_NOTICES.md).
 Plainspoken preserves its [upstream MIT license](skills/plainspoken/LICENSE) and [attribution notices](skills/plainspoken/THIRD_PARTY_NOTICES.md).
+Material Design Spec preserves the [Apache-2.0 and MIT licenses](skills/material-design-spec/licenses/) of its sources and their [attribution notices](skills/material-design-spec/THIRD_PARTY_NOTICES.md).
