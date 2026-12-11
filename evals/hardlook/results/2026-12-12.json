@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-12",
+  "fixture": "subtraction-v1",
+  "claim": "Small live smoke evaluation, not a comparative accuracy benchmark",
+  "cause": "Run by hand with the adapter's arguments, Claude Code 2.1.335 printed: Error: --json-schema is not a valid JSON Schema: no schema with key or ref \"https://json-schema.org/draft/2020-12/schema\". It rejected the 2019-09 dialect line in the same words. It accepted the same schema with no dialect line, and one with the draft-07 dialect line.",
+  "observations": [
+    { "harness": "claude-code", "cli_version": "2.1.335", "hardlook_version": "0.3.1", "requested_model": "sonnet", "case": "introduced-defect", "status": "incomplete", "elapsed_ms": 1223, "process_exit_code": 1, "diagnosis": null },
+    { "harness": "claude-code", "cli_version": "2.1.335", "hardlook_version": "0.3.1", "requested_model": "sonnet", "case": "clean-control", "status": "incomplete", "elapsed_ms": 1222, "process_exit_code": 1, "diagnosis": null },
+    { "harness": "claude-code", "cli_version": "2.1.335", "hardlook_version": "0.3.2", "requested_model": "sonnet", "served_model_observed": false, "case": "introduced-defect", "status": "complete", "exit_code": 1, "elapsed_ms": 6366, "reviewed_paths": ["math.js"], "findings": 1, "judgments": ["error/act-on"], "act_on_errors": 1, "known_defect_reported": true },
+    { "harness": "claude-code", "cli_version": "2.1.335", "hardlook_version": "0.3.2", "requested_model": "sonnet", "served_model_observed": false, "case": "clean-control", "status": "complete", "exit_code": 0, "elapsed_ms": 5368, "reviewed_paths": ["math.js"], "findings": 1, "judgments": ["info/noted"], "act_on_errors": 0 }
+  ]
+}

@@ -8,7 +8,8 @@ import { spawn } from 'node:child_process';
 import { execute } from '../../skills/hardlook/scripts/process.mjs';
 import { packet } from '../../skills/hardlook/scripts/context.mjs';
 import { review } from '../../skills/hardlook/scripts/review.mjs';
-import { decodeReport, pipelineReport, validateReport } from '../../skills/hardlook/scripts/report.mjs';
+import { invocation, selector } from '../../skills/hardlook/scripts/adapters.mjs';
+import { decodeReport, pipelineReport, schema, validateReport } from '../../skills/hardlook/scripts/report.mjs';
 import { validateStrictSchema } from './strict-schema.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -602,7 +603,11 @@ for (const host of hosts)
     const result = await review({ ...f.options, peers: [`${host}:null-reproduction`] });
     assert.equal(result.status, host === 'codex' ? 'complete' : 'incomplete');
     if (host === 'codex') assert.equal(Object.hasOwn(result.report.findings[0], 'reproduction'), false);
-    else assert.throws(() => pipelineReport(result), /incomplete/);
+    else {
+      // The report itself is refused. A CLI that never started would also end incomplete.
+      assert.equal(result.peers[0].reason, 'invalid-report');
+      assert.throws(() => pipelineReport(result), /incomplete/);
+    }
   });
 
 for (const model of ['repro-verified', 'repro-missing-output', 'repro-inconsistent'])
@@ -806,6 +811,58 @@ test('installed, relocated fat bundle reviews without the source checkout and re
   assert.equal(JSON.parse(await fs.readFile(path.join(relocated, 'manifest.json'), 'utf8')).version, skillVersion);
   for (const host of [...hosts, 'no-mistakes'])
     await fs.access(path.join(relocated, 'adapters', host, 'instructions.md'));
+});
+
+test('claude-code receives the report schema without its dialect line, and a rejected schema is diagnosed', async (t) => {
+  const f = await fixture(t);
+  // Claude Code 2.1.335 rejects a 2020-12 dialect line, and the fixture CLI does the same.
+  const command = await invocation(selector('claude-code:valid'), { ...f.options, prompt: 'unused' });
+  const sent = JSON.parse(command.args[command.args.indexOf('--json-schema') + 1]);
+  const { $schema: dialect, ...rest } = schema;
+  assert.equal(dialect, 'https://json-schema.org/draft/2020-12/schema');
+  assert.deepEqual(sent, rest, 'only the dialect line is left out');
+  const complete = await review({ ...f.options, peers: ['claude-code:valid'] });
+  assert.equal(complete.status, 'complete');
+  assert.deepEqual(complete.report.reviewed_paths, ['calc.js']);
+  // The fixture rejects the bundled schema as it stands, which is what the real CLI did.
+  const rejected = await execute(f.binaries['claude-code'], ['--json-schema', JSON.stringify(schema)], {
+    allowFailure: true,
+  });
+  assert.equal(rejected.code, 1);
+  await assert.rejects(
+    execute(f.binaries['claude-code'], ['--json-schema', JSON.stringify(schema)]),
+    (error) => error.kind === 'process-exit' && error.diagnosis === 'unsupported-cli-interface',
+  );
+});
+
+test('a failed deep lead is recorded as a failed peer is, with its exit code and diagnosis', async (t) => {
+  const f = await fixture(t);
+  const failure = {
+    harness: 'claude-code',
+    requested_model: 'not-logged-in',
+    status: 'failed',
+    reason: 'process-exit',
+    exit_code: 1,
+    diagnosis: 'harness-reported-credential-rejection',
+  };
+  const peer = await review({ ...f.options, peers: ['claude-code:not-logged-in'] });
+  assert.deepEqual(peer.peers[0], failure);
+  const deep = { ...f.options, mode: 'deep', peers: ['opencode:valid', 'codex:valid'] };
+  const result = await review({ ...deep, lead: 'claude-code:not-logged-in' });
+  assert.equal(result.status, 'incomplete');
+  assert.ok(result.peers.every((item) => item.status === 'ok'));
+  assert.deepEqual(result.lead, failure);
+  assert.ok(!JSON.stringify(result).includes('PRIVATE_FIXTURE'));
+  // A lead whose synthesis is refused never exited, so it has neither an exit code nor a diagnosis.
+  const refused = await review({ ...deep, lead: 'opencode:repro-reported' });
+  assert.deepEqual(refused.lead, {
+    harness: 'opencode',
+    requested_model: 'repro-reported',
+    status: 'failed',
+    reason: 'invalid-report',
+    exit_code: null,
+    diagnosis: null,
+  });
 });
 
 test('process caps output, times out, and does not expose stderr', async () => {

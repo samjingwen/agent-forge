@@ -106,7 +106,14 @@ export async function review(options) {
           results.map((item) => item.report),
         );
       } catch (error) {
-        leadResult = { status: 'failed', reason: error.kind ?? 'invalid-report' };
+        leadResult = {
+          harness: lead.harness,
+          requested_model: lead.model,
+          status: 'failed',
+          reason: error.kind ?? 'invalid-report',
+          exit_code: error.code ?? null,
+          diagnosis: error.diagnosis ?? null,
+        };
       }
     }
     let after;
