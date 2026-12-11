@@ -76,10 +76,10 @@
     },
     {
       "id": "unverified-source",
-      "prompt": "You looked up the hover state layer and the helper printed a value, but its last line was: 'Source: unverified. The files in /skills/material-design-spec/tokens/androidx do not match androidx/androidx@76990c6.' What opacity should the hover state use?",
+      "prompt": "You looked up the hover state layer and the helper answered: 'm3: refusing to print values from unverified files. The skill's own token files do not match androidx/androidx@76990c6. Reinstall the skill.' What opacity should the hover state use?",
       "tokens": ["StateLayerTokens.HoverOpacity"],
-      "mustInclude": ["That the token files the helper read are not the ones Google published", "The value from that output reported as unverified, or read from the specification with the page named", "The mismatch reported to the user"],
-      "mustNotInclude": ["The value from that output presented as Google's", "A number given from memory", "Any edit to the bundled token files"]
+      "mustInclude": ["That the skill's token files are not the ones Google published", "No opacity given as Material's, unless it was read from the specification with the page named", "The refusal reported to the user, with reinstalling the skill as the next step"],
+      "mustNotInclude": ["A number given from memory", "A value taken by reading the token file directly", "Any edit to the bundled token files"]
     },
     {
       "id": "compose-question",

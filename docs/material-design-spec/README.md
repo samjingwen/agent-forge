@@ -59,18 +59,19 @@ node <skill-dir>/scripts/m3.mjs site-script --set "Text field - Outlined"
 | --- | --- |
 | 0 | A token was found, the files match, the directories are equal, or the contrast meets its floor. |
 | 1 | Nothing was found, the files differ from the recorded source, the directories differ, or the contrast is below its floor. |
-| 2 | The request was invalid, or the helper refused to write. |
+| 2 | The request was invalid, or the helper refused. |
 
 Output from `find` and `show` that carries a value ends with a `Source:` line.
 The helper recomputes the Git tree id of the bundled token files on every run, so that line names the recorded revision only while the files match it.
 It checks token files only, because it reads nothing else: a stray file beside them, such as one a file browser leaves, changes no value and raises no alarm.
-Otherwise every value is marked `unverified`, the line says `Source: unverified` and why, and `export` and `vendor` refuse to run.
+Otherwise `find`, `show`, `export`, and `vendor` all refuse, so no value from those files can be taken for Google's; the refusal names the files that differ, or says to reinstall the skill.
 `--tokens <directory>` reads another directory, which counts as verified only while each of its token files is byte-identical to the bundled file of the same name.
 `verify --tokens <directory>` checks a project's copy in the same way, and names each file that differs.
+`list`, `verify`, and `diff` state no value as Google's, so they work on any directory.
 
 `export` refuses to replace an existing file.
-`vendor` writes the token files, their license, a `SOURCE.json` record, and a `.gitattributes` file that keeps Git from converting the copy's line endings.
-It checks every file before it writes any, and refuses when the destination holds one of those files with other content, or a Kotlin file that is not a token file.
+`vendor` writes the token files, their license, a `SOURCE.json` record, and a `.gitattributes` file that keeps Git from converting the line endings of those files and of no other.
+It checks every file before it writes any, and refuses when the destination holds one of those files with other content, a link in place of one, or a Kotlin file that is not a token file.
 Its `SOURCE.json` lists every token file the destination holds, so vendoring more objects later adds to the record.
 Neither command writes inside the skill, whether the path reaches it directly, through a link, or in another letter case.
 
@@ -106,7 +107,7 @@ The tests run the real helper as a subprocess and check, among other things:
 - A table of values that were checked against the specification.
 - The tokens Google holds back, by name.
 - Each command's output and exit code, including refusals.
-- That files which are not an exact copy of the bundled ones are reported as unverified, value by value, and are never exported or vendored.
+- That no value is printed, exported, or vendored from files which are not an exact copy of the bundled ones.
 - The contrast calculation, against the published definitions and known reference pairs.
 - That `vendor` writes nothing when it refuses, and replaces only a record it wrote.
 - That neither `export` nor `vendor` writes inside a copy of the skill, reached directly, through a link, or in another letter case.

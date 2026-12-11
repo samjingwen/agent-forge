@@ -153,15 +153,15 @@ The real file also records the upstream directory and its Git tree id, and marks
 
 ```text
 $ m3 vendor --dest docs/material-3/tokens --objects extended-fab-small
-/path/to/project/docs/material-3/tokens holds 7 of 132 token files and their license.
+/path/to/project/docs/material-3/tokens holds 7 of 132 token files, with LICENSE.txt, SOURCE.json, and .gitattributes.
 Token files written: 7.
 Source: androidx/androidx@76990c6, token version 41.1.19
 ```
 
 `SOURCE.json` lists every token file the directory holds, so a later `vendor` of other objects adds to it.
-A `.gitattributes` file in the directory keeps Git from converting the line endings of the copy.
+`.gitattributes` keeps Git from converting the line endings of those files, and names no other file.
 `vendor` checks every file before it writes any.
-It stops, and writes nothing, when the directory already holds one of those files with other content, or a Kotlin file that is not a token file.
+It stops, and writes nothing, when the directory already holds one of those files with other content, a link in place of one, or a Kotlin file that is not a token file.
 Neither `export` nor `vendor` writes inside the skill.
 
 ## Check the bundle, a copy, and two versions
@@ -179,15 +179,14 @@ $ m3 verify --tokens docs/material-3/tokens
 ```
 
 The helper makes the same check on every run.
-When the files it reads are not the recorded ones, every value is marked and the last line says why, and `export` and `vendor` refuse to run:
+When the files it reads are not the recorded ones, it prints no value, and `export` and `vendor` refuse as well:
 
 ```text
-  FocusOpacity = 0.12  [unverified]
-Source: unverified. These files in /path/to/edited/tokens do not match androidx/androidx@76990c6: StateLayerTokens.kt.
+$ m3 show StateLayerTokens.FocusOpacity --tokens /path/to/edited/tokens
+m3: refusing to print values from unverified files. These files in /path/to/edited/tokens do not match androidx/androidx@76990c6: StateLayerTokens.kt.
 ```
 
-Use no value from output like this.
-When the last line names the skill's own token files, reinstall the skill.
+When that line names the skill's own token files, reinstall the skill.
 
 `diff` compares resolved values between two directories of token files and exits with status 1 when they differ.
 Use it when refreshing the tokens, to see exactly which values moved:

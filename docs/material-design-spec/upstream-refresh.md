@@ -32,7 +32,7 @@ Two sources were examined and rejected as out of date: the web library's `tokens
 6. Replace the bundled files with the downloaded ones, without editing any.
 7. Update the revision, tree id, file count, byte count, and token version in `manifest.json`, the revision in `catalog/external-tools.json`, and the pinned values at the top of the test file.
    Take the pinned values from GitHub, not from the helper.
-   Until the manifest records the new tree id, every lookup ends with `Source: unverified`, and `export` and `vendor` refuse to run.
+   Until the manifest records the new tree id, `find`, `show`, `export`, and `vendor` refuse to run; `diff`, `list`, and `verify` still work.
 8. Update the license file and its hash only if the upstream license changed, after reading the change.
 9. Run the tests. They name every document line whose quoted value no longer matches, every held-back token that appeared or disappeared, and any declaration the reader cannot read.
 10. Extend the reader only for a real new form of declaration, with a test for it.

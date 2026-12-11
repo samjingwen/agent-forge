@@ -27,7 +27,7 @@ Everything else is unverified until checked against the first two: other skills,
 | License | Apache-2.0 |
 
 `node <skill-dir>/scripts/m3.mjs verify` proves the files still match that revision byte for byte.
-The helper repeats that check on every run, and a lookup from files that do not match marks every value `unverified`.
+The helper repeats that check on every run, and prints no value from files that do not match.
 
 Three kinds of token need the specification as well.
 
@@ -88,4 +88,5 @@ If the platform has a user setting for text size, let `sp` values follow it.
 
 - From the bundle: the token name, for example `StateLayerTokens.HoverOpacity`.
 - From the specification: the page address and the date you read it.
+- From this skill's references, when you could not read the page: the page, the date the reference gives, and that you did not read it again.
 - Unverified: say so in those words, and say what you could not reach.

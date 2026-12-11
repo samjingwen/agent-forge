@@ -61,6 +61,7 @@ node <skill-dir>/scripts/m3.mjs contrast 3760BF D0D5E3
 
 The first four look a token up.
 `contrast` measures a content color on its background; write both colors without `#`, which a shell reads as the start of a comment.
+An exit status of 1 is an answer, not a failure: nothing matched, or the contrast is below its floor.
 
 Each line of output is one token and its value, and the last line says where the files came from:
 
@@ -72,10 +73,10 @@ Source: androidx/androidx@76990c6, token version 41.1.19
 
 Cite a looked-up value by its token name, for example `OutlinedTextFieldTokens.FocusOutlineWidth`.
 
-The helper checks the files against that recorded revision on every run.
-If the files it read are not the ones Google published, it marks every value `unverified` and its last line starts with `Source: unverified`.
-Use no value from that output, and tell the user what the last line says.
-Never edit the bundled token files.
+The helper checks the files against that recorded revision on every run, and `node <skill-dir>/scripts/m3.mjs verify` runs the check alone.
+If the files are not the ones Google published, the helper prints no value; it stops with a line that starts `m3: refusing` and says what does not match.
+Tell the user what that line says.
+Do not read the token files yourself to get around it, and never edit them.
 
 Three marks ask for more care:
 

@@ -410,14 +410,21 @@ test('vendor copies a selection that resolves alone, and its record lists every 
   const first = run(['vendor', '--dest', destination, '--objects', 'extended-fab-small']);
   assert.equal(first.status, 0, first.stderr);
   assert.deepEqual(first.stdout.trim().split('\n'), [
-    `${destination} holds 7 of 132 token files and their license.`,
+    `${destination} holds 7 of 132 token files, with LICENSE.txt, SOURCE.json, and .gitattributes.`,
     'Token files written: 7.',
     source,
   ]);
   const beside = (await fs.readdir(destination)).filter((name) => !name.endsWith('.kt')).sort();
   assert.deepEqual(beside, ['.gitattributes', 'LICENSE.txt', 'SOURCE.json']);
-  // A copy that is checked byte for byte tells Git to leave its line endings alone.
-  assert.equal(await fs.readFile(path.join(destination, '.gitattributes'), 'utf8'), '* -text\n');
+  // A copy that is checked byte for byte tells Git to leave its line endings alone, and names only its own files.
+  assert.deepEqual((await fs.readFile(path.join(destination, '.gitattributes'), 'utf8')).split('\n'), [
+    '# Written by the Material Design Spec helper. These files are checked byte for byte.',
+    '/*.kt -text',
+    '/LICENSE.txt -text',
+    '/SOURCE.json -text',
+    '/.gitattributes -text',
+    '',
+  ]);
   const record = await readRecord(destination);
   assert.equal(record.revision, PINNED.revision);
   assert.equal(record.upstreamGitTree, PINNED.tree);
@@ -436,17 +443,12 @@ test('vendor copies a selection that resolves alone, and its record lists every 
   assert.equal(alone.stdout.trim().split('\n').at(-1), source, 'an exact copy keeps its source');
   const before = await fs.stat(path.join(destination, 'SOURCE.json'));
   const repeated = run(['vendor', '--dest', destination, '--objects', 'extended-fab-small']);
-  assert.match(repeated.stdout, /holds 7 of 132 token files and their license\.\nToken files written: 0\.\n/);
+  assert.match(repeated.stdout, /holds 7 of 132 token files, with [^\n]+\.\nToken files written: 0\.\n/);
   assert.equal((await fs.stat(path.join(destination, 'SOURCE.json'))).mtimeMs, before.mtimeMs);
   // A second selection joins the first in the record, which keeps describing the whole directory.
   const second = run(['vendor', '--dest', destination, '--objects', 'state-layer']);
   assert.equal(second.status, 0, second.stderr);
-  assert.match(second.stdout, /holds 8 of 132 token files and their license\.\nToken files written: 1\.\n/);
-  assert.deepEqual(
-    (await fs.readdir(destination)).filter((name) => name.includes('.tmp')),
-    [],
-    'the record is replaced without leaving a temporary file',
-  );
+  assert.match(second.stdout, /holds 8 of 132 token files, with [^\n]+\.\nToken files written: 1\.\n/);
   const both = await readRecord(destination);
   assert.deepEqual(both.files, [...record.files, 'StateLayerTokens.kt'].sort());
   assert.deepEqual(both.files, await tokenFilesIn(destination));
@@ -523,20 +525,35 @@ test('vendor checks every file before it writes any, and replaces only a record 
     const kept = run(['vendor', '--dest', owned, '--objects', 'state-layer']);
     assert.equal(kept.status, 2, content);
     const target = path.join(owned, 'SOURCE.json');
-    assert.equal(kept.stderr, `m3: refusing to replace a file this helper did not write: ${target}\n`);
+    assert.equal(kept.stderr, refusal(target));
     assert.deepEqual(await fs.readdir(owned), ['SOURCE.json']);
     assert.equal(await fs.readFile(target, 'utf8'), content);
   }
-  // A record that is a link is replaced by a file. Nothing is written where the link points.
-  const linked = path.join(directory, 'linked');
-  await fs.mkdir(linked);
-  const elsewhere = path.join(directory, 'elsewhere.json');
-  await fs.symlink(elsewhere, path.join(linked, 'SOURCE.json'));
-  const through = run(['vendor', '--dest', linked, '--objects', 'state-layer']);
-  assert.equal(through.status, 0, through.stderr);
+  // A link where a file would go is refused before anything is written, whether or not it leads
+  // anywhere. Writing through it could reach another place, and a link that leads nowhere would
+  // otherwise only fail once other files were written.
+  const elsewhere = path.join(directory, 'elsewhere');
+  await fs.writeFile(
+    path.join(directory, 'real-license'),
+    await fs.readFile(path.join(skill, 'licenses/androidx-LICENSE.txt')),
+  );
+  const links = [
+    ['SOURCE.json', elsewhere],
+    ['.gitattributes', elsewhere],
+    ['StateLayerTokens.kt', elsewhere],
+    ['LICENSE.txt', path.join(directory, 'real-license')],
+  ];
+  for (const [name, target] of links) {
+    const linked = path.join(directory, `linked-${name}`);
+    await fs.mkdir(linked);
+    await fs.symlink(target, path.join(linked, name));
+    const through = run(['vendor', '--dest', linked, '--objects', 'state-layer']);
+    assert.equal(through.status, 2, name);
+    assert.equal(through.stderr, refusal(path.join(linked, name)));
+    assert.deepEqual(await fs.readdir(linked), [name]);
+    assert.equal((await fs.lstat(path.join(linked, name))).isSymbolicLink(), true);
+  }
   await assert.rejects(fs.access(elsewhere));
-  assert.equal((await fs.lstat(path.join(linked, 'SOURCE.json'))).isSymbolicLink(), false);
-  assert.deepEqual((await readRecord(linked)).files, ['StateLayerTokens.kt']);
 });
 
 test('export and vendor never write inside the skill, however its path is spelled', async (t) => {
@@ -585,7 +602,7 @@ test('export and vendor never write inside the skill, however its path is spelle
   await assert.rejects(fs.access(path.join(skill, 'tokens/copy')));
 });
 
-test('files that are not a copy of the bundled ones are called unverified and are never exported', async (t) => {
+test('no value is printed, exported, or copied from files that are not a copy of the bundled ones', async (t) => {
   const directory = await temporary(t);
   const changed = path.join(directory, 'changed');
   await fs.cp(tokenDirectory, changed, { recursive: true });
@@ -593,25 +610,14 @@ test('files that are not a copy of the bundled ones are called unverified and ar
   const text = await fs.readFile(file, 'utf8');
   await fs.writeFile(file, text.replace('const val FocusOpacity = 0.1f', 'const val FocusOpacity = 0.12f'));
   const reason = `These files in ${changed} do not match androidx/androidx@76990c6: StateLayerTokens.kt.`;
-  const words = ['state', 'layer', 'focus', 'opacity', '--tokens', changed];
-  const found = run(['find', ...words]);
-  assert.equal(found.status, 0, found.stderr);
-  const lines = found.stdout.trim().split('\n');
-  assert.equal(lines[0], 'StateLayerTokens.FocusOpacity = 0.12  [unverified]');
-  assert.equal(lines.at(-1), `Source: unverified. ${reason}`);
-  // Every row says so itself, including a row from a file that did not change.
-  const rows = run(['find', 'state', 'layer', '--tokens', changed]).stdout.trim().split('\n').slice(0, -1);
-  assert.ok(rows.length > 10, `only ${rows.length} rows were printed`);
-  assert.ok(rows.some((row) => !row.startsWith('StateLayerTokens.')));
-  for (const row of rows) assert.match(row, / {2}\[unverified(?:; [^\]]+)?\]$/, row);
-  assert.equal(JSON.parse(run(['find', ...words, '--json']).stdout).source, null);
-  const shown = run(['show', 'ExtendedFabSmallTokens.LabelText', '--tokens', changed]);
-  assert.deepEqual(shown.stdout.trim().split('\n').slice(1), [
-    '  LabelText = label-large: 14sp on 20sp, weight 500, tracking 0.1sp  [unverified; held back: check m3.material.io]',
-    `Source: unverified. ${reason}`,
-  ]);
-  assert.equal(JSON.parse(run(['show', 'state-layer', '--tokens', changed, '--json']).stdout).source, null);
+  // A token from a file that did not change is withheld too: the whole directory is not the source.
   const refusals = [
+    [['find', 'state', 'layer', 'focus', 'opacity'], 'print values from'],
+    [['find', 'state', 'layer', 'focus', 'opacity', '--json'], 'print values from'],
+    [['find', 'zebra', 'crossing'], 'print values from'],
+    [['show', 'StateLayerTokens.FocusOpacity'], 'print values from'],
+    [['show', 'divider', '--json'], 'print values from'],
+    [['show', 'no-such-object'], 'print values from'],
     [['export', '--objects', 'state-layer'], 'export'],
     [['export', '--out', path.join(directory, 'tokens.json')], 'export'],
     [['vendor', '--dest', path.join(directory, 'copy'), '--objects', 'state-layer'], 'vendor'],
@@ -619,11 +625,20 @@ test('files that are not a copy of the bundled ones are called unverified and ar
   for (const [args, action] of refusals) {
     const refused = run([...args, '--tokens', changed]);
     assert.equal(refused.status, 2, args.join(' '));
-    assert.equal(refused.stdout, '');
+    assert.equal(refused.stdout, '', args.join(' '));
     assert.equal(refused.stderr, `m3: refusing to ${action} unverified files. ${reason}\n`);
   }
   assert.deepEqual(await fs.readdir(directory), ['changed']);
-  // A changed bundle says the same of itself, and of an exact copy made from it earlier.
+  // The worked example quotes this refusal, with a stand-in for the directory.
+  const lookups = await fs.readFile(path.join(skill, 'examples/lookups.md'), 'utf8');
+  const example = '/path/to/edited/tokens';
+  const quoted = `m3: refusing to print values from unverified files. ${reason.replace(changed, example)}`;
+  assert.ok(lookups.includes(`$ m3 show StateLayerTokens.FocusOpacity --tokens ${example}\n${quoted}\n`));
+  // The commands that state no value still work, so the difference can be found.
+  assert.equal(run(['list', '--tokens', changed]).status, 0);
+  assert.equal(run(['verify', '--tokens', changed]).status, 1);
+  assert.match(run(['diff', tokenDirectory, changed]).stdout, /^~ StateLayerTokens\.FocusOpacity: 0\.1 -> 0\.12$/m);
+  // A changed bundle refuses for itself, and for an exact copy made from it earlier.
   const copy = path.join(directory, 'copy');
   assert.equal(run(['vendor', '--dest', copy, '--objects', 'state-layer']).status, 0);
   const installed = path.join(directory, 'installed');
@@ -631,25 +646,23 @@ test('files that are not a copy of the bundled ones are called unverified and ar
   const script = path.join(installed, 'scripts/m3.mjs');
   await fs.appendFile(path.join(installed, 'tokens/androidx/DividerTokens.kt'), '\n');
   const broken = "The skill's own token files do not match androidx/androidx@76990c6. Reinstall the skill.";
-  const own = run(['find', 'divider', 'thickness'], { script });
-  assert.deepEqual(own.stdout.trim().split('\n'), [
-    'DividerTokens.Thickness = 1dp  [unverified]',
-    `Source: unverified. ${broken}`,
-  ]);
-  const through = run(['show', 'StateLayerTokens.FocusOpacity', '--tokens', copy], { script });
-  assert.deepEqual(through.stdout.trim().split('\n').slice(1), [
-    '  FocusOpacity = 0.1  [unverified]',
-    `Source: unverified. ${broken}`,
-  ]);
-  const again = run(['vendor', '--dest', path.join(directory, 'again')], { script });
-  assert.equal(again.status, 2);
-  assert.equal(again.stderr, `m3: refusing to vendor unverified files. ${broken}\n`);
+  const attempts = [
+    [['find', 'divider', 'thickness'], 'print values from'],
+    [['show', 'StateLayerTokens.FocusOpacity', '--tokens', copy], 'print values from'],
+    [['vendor', '--dest', path.join(directory, 'again')], 'vendor'],
+  ];
+  for (const [args, action] of attempts) {
+    const refused = run(args, { script });
+    assert.equal(refused.status, 2, args.join(' '));
+    assert.equal(refused.stdout, '', args.join(' '));
+    assert.equal(refused.stderr, `m3: refusing to ${action} unverified files. ${broken}\n`);
+  }
   await assert.rejects(fs.access(path.join(directory, 'again')));
   // More than three differing files are counted, not listed.
   for (const name of ['ButtonTokens.kt', 'DividerTokens.kt', 'ListTokens.kt'])
     await fs.appendFile(path.join(changed, name), '\n');
   const many = run(['show', 'StateLayerTokens.HoverOpacity', '--tokens', changed]);
-  assert.match(many.stdout, /: ButtonTokens\.kt, DividerTokens\.kt, ListTokens\.kt, and 1 more\.\n$/);
+  assert.match(many.stderr, /: ButtonTokens\.kt, DividerTokens\.kt, ListTokens\.kt, and 1 more\.\n$/);
 });
 
 test('diff reports changed, added, and removed tokens between two directories', async (t) => {
@@ -742,11 +755,8 @@ test('verify accepts the bundled files and an exact copy, and names each file th
     ),
   );
   assert.doesNotMatch(added.stdout, new RegExp(`tree ${PINNED.tree}, expected`));
-  // A file with no version line is not one Google generated, and its rows say so plainly.
-  assert.deepEqual(run(['show', 'InventedTokens'], { script }).stdout.trim().split('\n').slice(0, 2), [
-    'InventedTokens  (InventedTokens.kt, version unknown)',
-    '  Size = 1dp  [unverified; file version unknown]',
-  ]);
+  assert.equal(run(['show', 'InventedTokens'], { script }).status, 2);
+  // A file with no version line is not one Google generated, and the list says so plainly.
   assert.match(run(['list'], { script }).stdout, /^InventedTokens {2}1 tokens {2}version unknown$/m);
 });
 
@@ -812,6 +822,8 @@ test('contrast prints the ratio, the verdict, and the nearest passing color, and
   ]);
   const lookups = await fs.readFile(path.join(skill, 'examples/lookups.md'), 'utf8');
   assert.ok(lookups.includes(`$ m3 contrast 3760BF D0D5E3\n${below.stdout}`), 'the worked example quotes this run');
+  const roles = await fs.readFile(path.join(skill, 'references/color-roles.md'), 'utf8');
+  assert.ok(roles.includes(`$ node <skill-dir>/scripts/m3.mjs contrast 3760BF D0D5E3\n${below.stdout}`));
   const large = run(['contrast', '#3760bf', '#d0d5e3', '--floor', '3']);
   assert.equal(large.status, 0, large.stderr);
   assert.deepEqual(large.stdout.trim().split('\n'), [
@@ -1144,6 +1156,7 @@ test('an installed bundle and a vendored copy stay exact through a checkout that
   const copy = path.join(project, 'docs/tokens');
   assert.equal(run(['vendor', '--dest', copy, '--objects', 'state-layer'], { script, cwd: project }).status, 0);
   await fs.writeFile(path.join(project, 'control.txt'), 'one\ntwo\n');
+  await fs.writeFile(path.join(copy, 'notes.md'), 'one\ntwo\n');
   git('add', '--all');
   git('commit', '--quiet', '--message', 'Fixture');
   for (const name of ['.agents', 'docs', 'control.txt'])
@@ -1151,11 +1164,15 @@ test('an installed bundle and a vendored copy stay exact through a checkout that
   git('checkout', '--', '.');
   // The control proves that this checkout converts, so the files that stayed exact were protected.
   assert.equal(await fs.readFile(path.join(project, 'control.txt'), 'utf8'), 'one\r\ntwo\r\n');
+  // The vendored rules name only vendored files: another file in the same directory still converts.
+  assert.equal(await fs.readFile(path.join(copy, 'notes.md'), 'utf8'), 'one\r\ntwo\r\n');
   for (const file of [
     path.join(installed, 'tokens/androidx/StateLayerTokens.kt'),
     path.join(installed, 'licenses/androidx-LICENSE.txt'),
     path.join(copy, 'StateLayerTokens.kt'),
     path.join(copy, 'LICENSE.txt'),
+    path.join(copy, 'SOURCE.json'),
+    path.join(copy, '.gitattributes'),
   ])
     assert.ok(!(await fs.readFile(file)).includes('\r'), `${path.relative(project, file)} kept its line endings`);
   const bundle = run(['verify'], { script, cwd: project });

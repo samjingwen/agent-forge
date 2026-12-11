@@ -23,15 +23,23 @@ Options: --tokens <directory> (default: the bundled files), --json, --limit <n> 
 
 Names accept any spelling: OutlinedTextFieldTokens, outlined-text-field, "outlined text field".
 A value marked "held back" is one Google has not updated in these files: check m3.material.io.
-A value marked "unverified" comes from files that are not the recorded ones: do not use it.
+No value is printed from token files that do not match the recorded source: run verify to see why.
 Exit: 0 found, equal, or contrast met; 1 nothing found, a difference, or contrast not met;
-      2 invalid request or a refused write.
+      2 invalid request or a refusal.
 `;
 
 const skillRoot = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const bundled = path.join(skillRoot, 'tokens/androidx');
 // A copy that is checked byte for byte must keep its line endings in every Git checkout.
-const KEEP_BYTES = '* -text\n';
+// The rules name only the files vendor writes, so no other file in the directory is affected.
+const KEEP_BYTES = [
+  '# Written by the Material Design Spec helper. These files are checked byte for byte.',
+  '/*.kt -text',
+  '/LICENSE.txt -text',
+  '/SOURCE.json -text',
+  '/.gitattributes -text',
+  '',
+].join('\n');
 
 async function manifest() {
   return JSON.parse(await fs.readFile(path.join(skillRoot, 'manifest.json'), 'utf8'));
@@ -50,9 +58,8 @@ function versionText(version) {
 }
 
 // The marks after a value. Each printed row carries its own, so a row quoted alone still has them.
-function flags(token, details, check) {
+function flags(token, details) {
   const notes = [];
-  if (!check.matches) notes.push('unverified');
   if (token.heldBack) notes.push('held back: check m3.material.io');
   if (token.notGenerated) notes.push('not from generated tokens');
   if (token.version !== details.tokens.version) notes.push(`file version ${versionText(token.version)}`);
@@ -95,9 +102,8 @@ function mismatch(index, details, check) {
   return `These files in ${index.directory} do not match ${pin(details)}: ${names}.`;
 }
 
-function sourceLine(index, details, check) {
-  if (check.matches) return `Source: ${pin(details)}, token version ${details.tokens.version}`;
-  return `Source: unverified. ${mismatch(index, details, check)}`;
+function sourceLine(details) {
+  return `Source: ${pin(details)}, token version ${details.tokens.version}`;
 }
 
 // Where the token files came from. The tree id is that of the complete upstream directory.
@@ -106,10 +112,11 @@ function upstream(details) {
   return { repository, path: directory, revision, version, upstreamGitTree: gitTree };
 }
 
-// A file that names its source is written only from files that match that source.
-function assertVerified(index, details, check, action) {
-  if (check.matches) return;
-  throw new Error(`refusing to ${action} unverified files. ${mismatch(index, details, check)}`);
+// No value leaves the helper unless its file matches the recorded source, so none can be mistaken
+// for Google's. This holds for a printed value as much as for an exported or copied one.
+async function requireSource(index, details, action) {
+  const check = await checkSource(index, details);
+  if (!check.matches) throw new Error(`refusing to ${action} unverified files. ${mismatch(index, details, check)}`);
 }
 
 // The real path of the nearest ancestor that exists, with every link followed.
@@ -152,17 +159,16 @@ async function find(index, words, options) {
   const limit = Number(options.limit ?? 40);
   if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('invalid --limit');
   const details = await manifest();
-  const check = await checkSource(index, details);
+  await requireSource(index, details, 'print values from');
   const matches = findTokens(allTokens(index), words.join(' ').split(/[\s.-]+/));
   const shown = matches.slice(0, limit);
-  if (options.json)
-    printJSON({ matches: matches.length, tokens: shown, source: check.matches ? upstream(details) : null });
+  if (options.json) printJSON({ matches: matches.length, tokens: shown, source: upstream(details) });
   else {
-    const lines = shown.map((token) => `${token.id} = ${token.text}${flags(token, details, check)}`);
+    const lines = shown.map((token) => `${token.id} = ${token.text}${flags(token, details)}`);
     if (matches.length > shown.length)
       lines.push(`... ${matches.length - shown.length} more; add words or raise --limit`);
     if (matches.length === 0) lines.push('No token matches every word. Try fewer words, or run: m3.mjs list');
-    else lines.push(sourceLine(index, details, check));
+    else lines.push(sourceLine(details));
     print(lines);
   }
   return matches.length === 0 ? 1 : 0;
@@ -170,6 +176,8 @@ async function find(index, words, options) {
 
 async function show(index, name, options) {
   if (!name) throw new Error('show needs an object name');
+  const details = await manifest();
+  await requireSource(index, details, 'print values from');
   const [objectName, propertyName] = name.split('.');
   const { object, near } = findObject(index, objectName);
   if (!object) {
@@ -187,15 +195,13 @@ async function show(index, name, options) {
     print([`${object.name} has no token named ${propertyName}.`]);
     return 1;
   }
-  const details = await manifest();
-  const check = await checkSource(index, details);
   if (options.json) {
-    const source = check.matches ? upstream(details) : null;
+    const source = upstream(details);
     printJSON({ object: object.name, file: object.file, version: object.version, tokens: wanted, source });
   } else {
     const lines = [`${object.name}  (${object.file}, version ${versionText(object.version)})`];
-    for (const token of wanted) lines.push(`  ${token.property} = ${token.text}${flags(token, details, check)}`);
-    lines.push(sourceLine(index, details, check));
+    for (const token of wanted) lines.push(`  ${token.property} = ${token.text}${flags(token, details)}`);
+    lines.push(sourceLine(details));
     print(lines);
   }
   return 0;
@@ -232,7 +238,7 @@ async function exportTokens(index, options) {
   const out = options.out ? path.resolve(options.out) : null;
   if (out) await assertOutsideSkill(out);
   const details = await manifest();
-  assertVerified(index, details, await checkSource(index, details), 'export');
+  await requireSource(index, details, 'export');
   const objects = {};
   for (const token of allTokens(index)) {
     if (!names.includes(token.object)) continue;
@@ -248,26 +254,27 @@ async function exportTokens(index, options) {
   return 0;
 }
 
-// Decides one copy without writing it. The bytes are null when the target already holds them.
-async function planCopy(bytes, target) {
-  const existing = await readIfPresent(target);
-  if (existing && !bytes?.equals(existing))
-    throw new Error(
-      `refusing to vendor: ${target} is not a file this command wrote; remove it or choose another directory`,
-    );
-  return { target, bytes: existing ? null : bytes };
+function notOurs(target) {
+  const advice = 'remove it or choose another directory';
+  return new Error(`refusing to vendor: ${target} is not a file this command wrote; ${advice}`);
 }
 
-// Writes beside the target and renames over it, so a link at the target is replaced, not followed.
-async function replaceFile(target, bytes) {
-  const temporary = `${target}.${process.pid}.tmp`;
-  await fs.writeFile(temporary, bytes, { flag: 'wx' });
-  try {
-    await fs.rename(temporary, target);
-  } catch (error) {
-    await fs.rm(temporary, { force: true });
+// What already stands at a path vendor writes to: its bytes, or null when nothing does.
+// Only a regular file is accepted, because a link could lead a write somewhere else.
+async function standing(target) {
+  const found = await fs.lstat(target).catch((error) => {
+    if (error.code === 'ENOENT') return null;
     throw error;
-  }
+  });
+  if (found && !found.isFile()) throw notOurs(target);
+  return found ? fs.readFile(target) : null;
+}
+
+// Decides one copy without writing it. The bytes are null when the target already holds them.
+async function planCopy(bytes, target) {
+  const existing = await standing(target);
+  if (existing && !bytes?.equals(existing)) throw notOurs(target);
+  return { target, bytes: existing ? null : bytes, flag: 'wx' };
 }
 
 function parseRecord(bytes) {
@@ -281,13 +288,13 @@ function parseRecord(bytes) {
 // The record may be replaced only when this helper wrote it, for the same upstream directory.
 async function planRecord(target, record, details) {
   const bytes = Buffer.from(`${JSON.stringify(record, null, 2)}\n`);
-  const existing = await readIfPresent(target);
-  if (!existing) return { target, bytes };
+  const existing = await standing(target);
+  if (!existing) return { target, bytes, flag: 'wx' };
   const old = parseRecord(existing);
   const own =
     old?.repository === details.tokens.repository && old?.path === details.tokens.path && Array.isArray(old?.files);
-  if (!own) throw new Error(`refusing to replace a file this helper did not write: ${target}`);
-  return { target, bytes: existing.equals(bytes) ? null : bytes };
+  if (!own) throw notOurs(target);
+  return { target, bytes: existing.equals(bytes) ? null : bytes, flag: 'w' };
 }
 
 async function vendor(index, options) {
@@ -295,8 +302,7 @@ async function vendor(index, options) {
   const destination = path.resolve(options.dest);
   await assertOutsideSkill(destination);
   const details = await manifest();
-  const check = await checkSource(index, details);
-  assertVerified(index, details, check, 'vendor');
+  await requireSource(index, details, 'vendor');
   const names = closure(index, selected(index, options.objects));
   const wanted = names.map((name) => index.objects.get(name).file);
   // The record describes every token file in the destination, so each one must be a source file.
@@ -311,14 +317,14 @@ async function vendor(index, options) {
   copies.push(await planCopy(Buffer.from(KEEP_BYTES), path.join(destination, '.gitattributes')));
   // A partial copy does not hash to the upstream tree id, so the record says whether it is complete.
   const record = { ...upstream(details), complete: files.length === details.tokens.files, files };
-  const recorded = await planRecord(path.join(destination, 'SOURCE.json'), record, details);
+  copies.push(await planRecord(path.join(destination, 'SOURCE.json'), record, details));
   await fs.mkdir(destination, { recursive: true });
-  for (const copy of copies) if (copy.bytes) await fs.writeFile(copy.target, copy.bytes, { flag: 'wx' });
-  if (recorded.bytes) await replaceFile(recorded.target, recorded.bytes);
+  for (const copy of copies) if (copy.bytes) await fs.writeFile(copy.target, copy.bytes, { flag: copy.flag });
+  const beside = 'LICENSE.txt, SOURCE.json, and .gitattributes';
   print([
-    `${destination} holds ${files.length} of ${details.tokens.files} token files and their license.`,
+    `${destination} holds ${files.length} of ${details.tokens.files} token files, with ${beside}.`,
     `Token files written: ${written}.`,
-    sourceLine(index, details, check),
+    sourceLine(details),
   ]);
   return 0;
 }
