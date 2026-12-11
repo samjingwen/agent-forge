@@ -1,0 +1,44 @@
+{
+  "name": "material-design-spec",
+  "version": "0.1.0",
+  "entrypoint": "SKILL.md",
+  "distribution": "self-contained-agent-skill",
+  "helperPrerequisites": { "node": ">=22" },
+  "runtimeNpmDependencies": [],
+  "helpersUseNetwork": false,
+  "specificationCheckedOn": "2026-12-11",
+  "tokens": {
+    "directory": "tokens/androidx",
+    "repository": "androidx/androidx",
+    "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens",
+    "revision": "76990c62ac531d3642e624e35eeadfe2298505b7",
+    "gitTree": "93447e8e1574fe4cbe048c4646d8d2d695a55fdf",
+    "files": 132,
+    "bytes": 415636,
+    "version": "41.1.19"
+  },
+  "provenance": [
+    {
+      "project": "androidx-compose-material3-tokens",
+      "version": "41.1.19",
+      "revision": "76990c62ac531d3642e624e35eeadfe2298505b7",
+      "source": "https://github.com/androidx/androidx",
+      "license": "Apache-2.0",
+      "use": "Material 3 token files bundled unchanged as lookup data",
+      "unchangedFiles": {
+        "licenses/androidx-LICENSE.txt": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+      }
+    },
+    {
+      "project": "material-design-3-ui-skill",
+      "version": "1.1.1",
+      "revision": "82783f76de4a5b08a60421cae935cf8de7ca1ee8",
+      "source": "https://github.com/skydashnet/material-design-3-ui-skill",
+      "license": "MIT",
+      "use": "Adapted order of work, component-by-purpose rules, self-audit, and handoff list",
+      "unchangedFiles": {
+        "licenses/material-design-3-ui-skill-LICENSE.txt": "d9629ab635859fa3e158a50d7a47b6e1c628169df4e125b8a2b1d0c28ae224ff"
+      }
+    }
+  ]
+}

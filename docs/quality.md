@@ -8,6 +8,9 @@ Native integration directories are reserved for future components; they are not 
 Plainspoken adds a verbatim upstream-pinned Python linter, not maintained project Python.
 Keep that linter, its license, and its invalid fixture byte-identical to their recorded upstream revision rather than running Ruff or another formatter over them.
 Plainspoken's maintained JavaScript tests remain covered by ESLint and Prettier, while real Python subprocesses verify the pinned helper's behavior.
+Material Design Spec adds 132 upstream-pinned Kotlin token files as data, not maintained project Kotlin.
+Keep them byte-identical to their recorded upstream revision; a test recomputes the Git tree id of their directory.
+Its three JavaScript helper modules and its tests are maintained source and remain covered by ESLint and Prettier.
 
 Private repository development requires Node 22.13 or later, approved for the supported ESLint 10 toolchain.
 Installed Hardlook helpers still require Node 22 or later and Git, without npm runtime dependencies.
