@@ -51,7 +51,7 @@ On 12 December 2026, Claude Code 2.1.335 rejected every review started by Hardlo
 That CLI validates the `--json-schema` argument itself: it accepted a schema with no dialect line or with the draft-07 one, and rejected the 2019-09 and 2020-12 dialects with `no schema with key or ref`.
 The bundled report schema declares the 2020-12 dialect, so each review ended incomplete with a process exit and no diagnosis.
 Hardlook 0.3.2 sends Claude Code the same schema without its dialect line; the schema uses no keyword whose meaning depends on that line.
-It also diagnoses a rejected schema as `unsupported-cli-interface`, and a failed deep lead now keeps its exit code and diagnosis as a failed peer does.
+It also diagnoses a rejected schema as `unsupported-cli-interface`, and a failed deep lead is now recorded as a failed peer is, with its harness, model, exit code, and diagnosis.
 With that change the smoke evaluation completed for both cases: the reviewer reported the introduced subtraction defect as an act-on error, and returned one noted observation and no act-on finding for the clean equivalent change.
 The protocol fixture for Claude Code now rejects the same dialect lines as the real CLI, so the tests fail if the adapter sends one again.
 This is native acceptance of the invocation and a two-case smoke check, not a model-quality benchmark.

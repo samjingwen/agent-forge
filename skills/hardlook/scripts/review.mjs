@@ -107,6 +107,8 @@ export async function review(options) {
         );
       } catch (error) {
         leadResult = {
+          harness: lead.harness,
+          requested_model: lead.model,
           status: 'failed',
           reason: error.kind ?? 'invalid-report',
           exit_code: error.code ?? null,

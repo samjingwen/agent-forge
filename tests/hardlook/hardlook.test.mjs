@@ -835,25 +835,34 @@ test('claude-code receives the report schema without its dialect line, and a rej
   );
 });
 
-test('a failed deep lead keeps its exit code and diagnosis, as a failed peer does', async (t) => {
+test('a failed deep lead is recorded as a failed peer is, with its exit code and diagnosis', async (t) => {
   const f = await fixture(t);
   const failure = {
+    harness: 'claude-code',
+    requested_model: 'not-logged-in',
     status: 'failed',
     reason: 'process-exit',
     exit_code: 1,
     diagnosis: 'harness-reported-credential-rejection',
   };
   const peer = await review({ ...f.options, peers: ['claude-code:not-logged-in'] });
-  assert.deepEqual(peer.peers[0], { harness: 'claude-code', requested_model: 'not-logged-in', ...failure });
+  assert.deepEqual(peer.peers[0], failure);
   const deep = { ...f.options, mode: 'deep', peers: ['opencode:valid', 'codex:valid'] };
   const result = await review({ ...deep, lead: 'claude-code:not-logged-in' });
   assert.equal(result.status, 'incomplete');
   assert.ok(result.peers.every((item) => item.status === 'ok'));
   assert.deepEqual(result.lead, failure);
   assert.ok(!JSON.stringify(result).includes('PRIVATE_FIXTURE'));
-  // A lead whose synthesis is refused never exited, so it has neither.
+  // A lead whose synthesis is refused never exited, so it has neither an exit code nor a diagnosis.
   const refused = await review({ ...deep, lead: 'opencode:repro-reported' });
-  assert.deepEqual(refused.lead, { status: 'failed', reason: 'invalid-report', exit_code: null, diagnosis: null });
+  assert.deepEqual(refused.lead, {
+    harness: 'opencode',
+    requested_model: 'repro-reported',
+    status: 'failed',
+    reason: 'invalid-report',
+    exit_code: null,
+    diagnosis: null,
+  });
 });
 
 test('process caps output, times out, and does not expose stderr', async () => {
