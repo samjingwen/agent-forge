@@ -1,0 +1,4 @@
+# These files are checked byte for byte against their upstream revision.
+# Git must not convert their line endings on any platform.
+tokens/** -text
+licenses/** -text

@@ -1,0 +1,6 @@
+# Files pinned to an upstream revision are checked byte for byte.
+# Git must not convert their line endings on any platform.
+# Material Design Spec carries its own rules in skills/material-design-spec/.gitattributes.
+skills/plainspoken/scripts/ste-lint.py -text
+skills/plainspoken/LICENSE -text
+skills/plainspoken/examples/linter-edge-cases.md -text

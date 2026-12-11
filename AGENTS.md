@@ -7,6 +7,7 @@ The no-mistakes repository gate is retired; do not restore its configuration or 
 - Read README.md and the relevant component's documentation before changing it.
 - For Hardlook work, read docs/hardlook/development.md and preserve its self-contained skill boundary.
 - For Plainspoken work, read docs/plainspoken/README.md and preserve its upstream attribution and meaning-preservation rules.
+- For Material Design Spec work, read docs/material-design-spec/README.md, keep its token files byte-identical to their pinned revision, and write no Material value that was not looked up.
 - Author portable skill content in skills/<name>/SKILL.md and keep its supporting files beside it.
 - Put OpenCode integrations in plugins/opencode and Claude integrations in plugins/claude-code.
 - Keep custom MCP implementations in mcp-servers and shared executable code in packages.
