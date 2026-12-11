@@ -603,7 +603,11 @@ for (const host of hosts)
     const result = await review({ ...f.options, peers: [`${host}:null-reproduction`] });
     assert.equal(result.status, host === 'codex' ? 'complete' : 'incomplete');
     if (host === 'codex') assert.equal(Object.hasOwn(result.report.findings[0], 'reproduction'), false);
-    else assert.throws(() => pipelineReport(result), /incomplete/);
+    else {
+      // The report itself is refused. A CLI that never started would also end incomplete.
+      assert.equal(result.peers[0].reason, 'invalid-report');
+      assert.throws(() => pipelineReport(result), /incomplete/);
+    }
   });
 
 for (const model of ['repro-verified', 'repro-missing-output', 'repro-inconsistent'])
@@ -829,6 +833,27 @@ test('claude-code receives the report schema without its dialect line, and a rej
     execute(f.binaries['claude-code'], ['--json-schema', JSON.stringify(schema)]),
     (error) => error.kind === 'process-exit' && error.diagnosis === 'unsupported-cli-interface',
   );
+});
+
+test('a failed deep lead keeps its exit code and diagnosis, as a failed peer does', async (t) => {
+  const f = await fixture(t);
+  const failure = {
+    status: 'failed',
+    reason: 'process-exit',
+    exit_code: 1,
+    diagnosis: 'harness-reported-credential-rejection',
+  };
+  const peer = await review({ ...f.options, peers: ['claude-code:not-logged-in'] });
+  assert.deepEqual(peer.peers[0], { harness: 'claude-code', requested_model: 'not-logged-in', ...failure });
+  const deep = { ...f.options, mode: 'deep', peers: ['opencode:valid', 'codex:valid'] };
+  const result = await review({ ...deep, lead: 'claude-code:not-logged-in' });
+  assert.equal(result.status, 'incomplete');
+  assert.ok(result.peers.every((item) => item.status === 'ok'));
+  assert.deepEqual(result.lead, failure);
+  assert.ok(!JSON.stringify(result).includes('PRIVATE_FIXTURE'));
+  // A lead whose synthesis is refused never exited, so it has neither.
+  const refused = await review({ ...deep, lead: 'opencode:repro-reported' });
+  assert.deepEqual(refused.lead, { status: 'failed', reason: 'invalid-report', exit_code: null, diagnosis: null });
 });
 
 test('process caps output, times out, and does not expose stderr', async () => {
