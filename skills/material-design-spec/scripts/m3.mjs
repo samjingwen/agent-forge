@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { contrast, formatColor, nearestPassing, parseColor } from './color.mjs';
 import { browserScript } from './site.mjs';
 import { allTokens, closure, findObject, findTokens, gitTreeId, loadTokens } from './tokens.mjs';
 
@@ -15,18 +16,22 @@ const help = `Material Design Spec: look up Google's Material 3 tokens (Node 22+
   m3.mjs vendor --dest <directory> [--objects A,B]
   m3.mjs diff <directory> <directory>
   m3.mjs verify
+  m3.mjs contrast <content RRGGBB> <background RRGGBB> [--floor <ratio>]
   m3.mjs site-script [--set <token set name>]
 
 Options: --tokens <directory> (default: the bundled files), --json, --limit <n> (find, default 40)
 
 Names accept any spelling: OutlinedTextFieldTokens, outlined-text-field, "outlined text field".
 A value marked "held back" is one Google has not updated in these files: check m3.material.io.
-A Source line that says "unverified" means the files are not the recorded ones: do not use the value.
-Exit: 0 found or equal, 1 nothing found or a difference, 2 invalid request or a refused write.
+A value marked "unverified" comes from files that are not the recorded ones: do not use it.
+Exit: 0 found, equal, or contrast met; 1 nothing found, a difference, or contrast not met;
+      2 invalid request or a refused write.
 `;
 
 const skillRoot = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const bundled = path.join(skillRoot, 'tokens/androidx');
+// A copy that is checked byte for byte must keep its line endings in every Git checkout.
+const KEEP_BYTES = '* -text\n';
 
 async function manifest() {
   return JSON.parse(await fs.readFile(path.join(skillRoot, 'manifest.json'), 'utf8'));
@@ -39,11 +44,18 @@ async function readIfPresent(file) {
   });
 }
 
-function flags(token, mainVersion) {
+// A file that Google generated says which token version it came from. Any other file does not.
+function versionText(version) {
+  return version ?? 'unknown';
+}
+
+// The marks after a value. Each printed row carries its own, so a row quoted alone still has them.
+function flags(token, details, check) {
   const notes = [];
+  if (!check.matches) notes.push('unverified');
   if (token.heldBack) notes.push('held back: check m3.material.io');
   if (token.notGenerated) notes.push('not from generated tokens');
-  if (token.version !== mainVersion) notes.push(`file version ${token.version}`);
+  if (token.version !== details.tokens.version) notes.push(`file version ${versionText(token.version)}`);
   return notes.length === 0 ? '' : `  [${notes.join('; ')}]`;
 }
 
@@ -51,11 +63,20 @@ function pin(details) {
   return `${details.tokens.repository}@${details.tokens.revision.slice(0, 7)}`;
 }
 
+async function tokenFilesIn(directory) {
+  const names = await fs.readdir(directory).catch((error) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  return names.filter((name) => name.endsWith('.kt'));
+}
+
 // Finds the token files of a directory that are not, byte for byte, files of the recorded revision.
-// The bundled directory is proven by its Git tree id. Any other directory counts only as a copy
-// of the bundled files, whole or partial. Every statement about a source rests on this check.
+// The bundled token files are proven by their Git tree id. Any other directory counts only as a
+// copy of them, whole or partial. Every statement about a source rests on this check.
+// Only token files are checked: the helper reads nothing else, so no other file can change a value.
 async function checkSource(index, details) {
-  const tree = await gitTreeId(bundled);
+  const tree = await gitTreeId(bundled, await tokenFilesIn(bundled));
   const differing = [];
   for (const file of index.files) {
     const copy = await fs.readFile(path.join(index.directory, file));
@@ -65,9 +86,18 @@ async function checkSource(index, details) {
   return { matches: tree === details.tokens.gitTree && differing.length === 0, tree, differing };
 }
 
+// Why the files cannot be traced to the recorded source, and what to do about it.
+function mismatch(index, details, check) {
+  if (check.tree !== details.tokens.gitTree)
+    return `The skill's own token files do not match ${pin(details)}. Reinstall the skill.`;
+  const more = check.differing.length > 3 ? `, and ${check.differing.length - 3} more` : '';
+  const names = `${check.differing.slice(0, 3).join(', ')}${more}`;
+  return `These files in ${index.directory} do not match ${pin(details)}: ${names}.`;
+}
+
 function sourceLine(index, details, check) {
   if (check.matches) return `Source: ${pin(details)}, token version ${details.tokens.version}`;
-  return `Source: unverified. The files in ${index.directory} do not match ${pin(details)}.`;
+  return `Source: unverified. ${mismatch(index, details, check)}`;
 }
 
 // Where the token files came from. The tree id is that of the complete upstream directory.
@@ -79,7 +109,7 @@ function upstream(details) {
 // A file that names its source is written only from files that match that source.
 function assertVerified(index, details, check, action) {
   if (check.matches) return;
-  throw new Error(`refusing to ${action} unverified files: ${index.directory} does not match ${pin(details)}`);
+  throw new Error(`refusing to ${action} unverified files. ${mismatch(index, details, check)}`);
 }
 
 // The real path of the nearest ancestor that exists, with every link followed.
@@ -128,7 +158,7 @@ async function find(index, words, options) {
   if (options.json)
     printJSON({ matches: matches.length, tokens: shown, source: check.matches ? upstream(details) : null });
   else {
-    const lines = shown.map((token) => `${token.id} = ${token.text}${flags(token, details.tokens.version)}`);
+    const lines = shown.map((token) => `${token.id} = ${token.text}${flags(token, details, check)}`);
     if (matches.length > shown.length)
       lines.push(`... ${matches.length - shown.length} more; add words or raise --limit`);
     if (matches.length === 0) lines.push('No token matches every word. Try fewer words, or run: m3.mjs list');
@@ -163,10 +193,8 @@ async function show(index, name, options) {
     const source = check.matches ? upstream(details) : null;
     printJSON({ object: object.name, file: object.file, version: object.version, tokens: wanted, source });
   } else {
-    // Each row carries its own marks, so a row quoted without its heading still says what it needs.
-    const lines = [`${object.name}  (${object.file}, version ${object.version})`];
-    for (const token of wanted)
-      lines.push(`  ${token.property} = ${token.text}${flags(token, details.tokens.version)}`);
+    const lines = [`${object.name}  (${object.file}, version ${versionText(object.version)})`];
+    for (const token of wanted) lines.push(`  ${token.property} = ${token.text}${flags(token, details, check)}`);
     lines.push(sourceLine(index, details, check));
     print(lines);
   }
@@ -181,7 +209,10 @@ async function list(index, options) {
     tokens: object.properties.size,
   }));
   if (options.json) printJSON({ objects });
-  else print(objects.map((object) => `${object.object}  ${object.tokens} tokens  version ${object.version}`));
+  else {
+    const rows = objects.map((row) => `${row.object}  ${row.tokens} tokens  version ${versionText(row.version)}`);
+    print(rows);
+  }
   return 0;
 }
 
@@ -222,9 +253,21 @@ async function planCopy(bytes, target) {
   const existing = await readIfPresent(target);
   if (existing && !bytes?.equals(existing))
     throw new Error(
-      `refusing to vendor: ${target} is not the recorded source's file; remove it or choose another directory`,
+      `refusing to vendor: ${target} is not a file this command wrote; remove it or choose another directory`,
     );
   return { target, bytes: existing ? null : bytes };
+}
+
+// Writes beside the target and renames over it, so a link at the target is replaced, not followed.
+async function replaceFile(target, bytes) {
+  const temporary = `${target}.${process.pid}.tmp`;
+  await fs.writeFile(temporary, bytes, { flag: 'wx' });
+  try {
+    await fs.rename(temporary, target);
+  } catch (error) {
+    await fs.rm(temporary, { force: true });
+    throw error;
+  }
 }
 
 function parseRecord(bytes) {
@@ -247,14 +290,6 @@ async function planRecord(target, record, details) {
   return { target, bytes: existing.equals(bytes) ? null : bytes };
 }
 
-async function tokenFilesIn(directory) {
-  const names = await fs.readdir(directory).catch((error) => {
-    if (error.code === 'ENOENT') return [];
-    throw error;
-  });
-  return names.filter((name) => name.endsWith('.kt'));
-}
-
 async function vendor(index, options) {
   if (!options.dest) throw new Error('vendor needs --dest');
   const destination = path.resolve(options.dest);
@@ -270,21 +305,19 @@ async function vendor(index, options) {
   const copies = [];
   for (const file of files)
     copies.push(await planCopy(await readIfPresent(path.join(bundled, file)), path.join(destination, file)));
+  const written = copies.filter((copy) => copy.bytes).length;
   const license = await fs.readFile(path.join(skillRoot, 'licenses/androidx-LICENSE.txt'));
   copies.push(await planCopy(license, path.join(destination, 'LICENSE.txt')));
+  copies.push(await planCopy(Buffer.from(KEEP_BYTES), path.join(destination, '.gitattributes')));
   // A partial copy does not hash to the upstream tree id, so the record says whether it is complete.
   const record = { ...upstream(details), complete: files.length === details.tokens.files, files };
   const recorded = await planRecord(path.join(destination, 'SOURCE.json'), record, details);
   await fs.mkdir(destination, { recursive: true });
-  let written = 0;
-  for (const copy of copies) {
-    if (!copy.bytes) continue;
-    await fs.writeFile(copy.target, copy.bytes, { flag: 'wx' });
-    written += 1;
-  }
-  if (recorded.bytes) await fs.writeFile(recorded.target, recorded.bytes);
+  for (const copy of copies) if (copy.bytes) await fs.writeFile(copy.target, copy.bytes, { flag: 'wx' });
+  if (recorded.bytes) await replaceFile(recorded.target, recorded.bytes);
   print([
-    `${destination} holds ${files.length} of ${details.tokens.files} token files and their license (${written} written).`,
+    `${destination} holds ${files.length} of ${details.tokens.files} token files and their license.`,
+    `Token files written: ${written}.`,
     sourceLine(index, details, check),
   ]);
   return 0;
@@ -317,10 +350,8 @@ async function diff(directories, options) {
 
 function verdict(index, details, check) {
   const { repository, revision, gitTree, files } = details.tokens;
-  if (check.tree !== gitTree) {
-    const found = check.tree ? `tree ${check.tree}` : 'the directory holds more than files';
-    return `The bundled token files differ from the recorded source: ${found}, expected tree ${gitTree}.`;
-  }
+  if (check.tree !== gitTree)
+    return `The bundled token files differ from the recorded source: tree ${check.tree}, expected tree ${gitTree}.`;
   if (check.differing.length > 0)
     return `Token files in ${index.directory} differ from the recorded source: ${check.differing.join(', ')}.`;
   const matching = `${index.files.length} token files match ${repository}@${revision}.`;
@@ -344,6 +375,42 @@ async function verify(index, options) {
   return check.matches ? 0 : 1;
 }
 
+// A ratio is cut, not rounded, so the printed number never claims more contrast than there is.
+function ratioText(ratio) {
+  return `${(Math.floor(ratio * 100) / 100).toFixed(2)} to 1`;
+}
+
+function measureContrast(colors, options) {
+  if (colors.length !== 2) throw new Error('contrast needs two colors: the content, then its background');
+  const [content, background] = colors.map(parseColor);
+  const floor = Number(options.floor ?? 4.5);
+  if (!(floor >= 1 && floor <= 21)) throw new Error('invalid --floor');
+  const ratio = contrast(content, background);
+  const meets = ratio >= floor;
+  const nearest = meets ? null : nearestPassing(content, background, floor);
+  if (options.json) {
+    const suggestion = nearest && { color: formatColor(nearest), ratio: contrast(nearest, background) };
+    printJSON({
+      content: formatColor(content),
+      background: formatColor(background),
+      ratio,
+      floor,
+      meets,
+      nearest: suggestion,
+    });
+  } else {
+    const lines = [`${formatColor(content)} on ${formatColor(background)} = ${ratioText(ratio)}`];
+    lines.push(meets ? `Meets the floor of ${floor} to 1.` : `Below the floor of ${floor} to 1.`);
+    if (nearest) {
+      const found = `${formatColor(nearest)} = ${ratioText(contrast(nearest, background))}`;
+      lines.push(`Nearest lightness of the same hue and saturation that meets it: ${found}`);
+    } else if (!meets) lines.push(`No lightness of that hue and saturation reaches it on ${formatColor(background)}.`);
+    lines.push('Source: WCAG 2.2, relative luminance and contrast ratio');
+    print(lines);
+  }
+  return meets ? 0 : 1;
+}
+
 export async function main(args) {
   const { values, positionals } = parseArgs({
     args,
@@ -357,6 +424,7 @@ export async function main(args) {
       out: { type: 'string' },
       dest: { type: 'string' },
       set: { type: 'string' },
+      floor: { type: 'string' },
     },
   });
   const [command, ...rest] = positionals;
@@ -369,6 +437,7 @@ export async function main(args) {
     return 0;
   }
   if (command === 'diff') return diff(rest, values);
+  if (command === 'contrast') return measureContrast(rest, values);
   const index = await loadTokens(path.resolve(values.tokens ?? bundled));
   const commands = {
     find: () => find(index, rest, values),

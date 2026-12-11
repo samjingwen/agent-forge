@@ -22,7 +22,7 @@ Use this reference when the project's toolkit has no Material components, so eac
    node <skill-dir>/scripts/m3.mjs export --objects outlined-text-field,dialog --out docs/material-3/tokens.json
    ```
 
-   `vendor` copies Google's files unchanged, with their license and a record of the source.
+   `vendor` copies Google's files unchanged, with their license, a record of the source, and a `.gitattributes` file that keeps Git from converting the copy's line endings.
    `export` writes the same tokens as resolved JSON, which a test in any language can read.
    `node <skill-dir>/scripts/m3.mjs verify --tokens docs/material-3/tokens` checks at any time that the copy is still exact.
 4. **Test the constants against that copy.**
@@ -109,8 +109,8 @@ Whether to ship a typeface with the app is the project's decision, and a font's 
 
 **Motion.**
 Durations, easing curves, and springs are tokens in `MotionTokens`, `StandardMotionTokens`, and `ExpressiveMotionTokens`.
-The token files give a duration as a bare number; the specification's easing and duration page gives the same numbers in milliseconds.
-That page also says components now use spring-based motion, and that easing and duration remain for transitions and for products that have not moved yet.
+The token files give a duration as a bare number; on 11 December 2026 the specification's easing and duration page gave the same numbers in milliseconds.
+That page also said that components now use spring-based motion, and that the easing and duration system remains for transitions and for products that have not moved yet, but is no longer maintained.
 Respect the platform's setting for reduced motion, and never let motion be the only sign that something changed.
 
 ## Density and targets

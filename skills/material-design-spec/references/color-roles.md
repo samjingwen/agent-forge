@@ -57,6 +57,20 @@ A palette that orders its surfaces another way can keep its order, as a recorded
 
 Check the real pairs, in every appearance.
 Using roles correctly does not make a custom palette readable.
+Measure each pair with the helper; do not judge it by eye or work it out by hand:
+
+```text
+$ node <skill-dir>/scripts/m3.mjs contrast 3760BF D0D5E3
+#3760BF on #D0D5E3 = 3.98 to 1
+Below the floor of 4.5 to 1.
+Nearest lightness of the same hue and saturation that meets it: #3358B0 = 4.52 to 1
+Source: WCAG 2.2, relative luminance and contrast ratio
+```
+
+Give the content color first, then its background, and write both without `#`, which a shell reads as the start of a comment.
+The floor is 4.5 to 1 unless `--floor` gives another, and the command exits with status 1 below it.
+The printed ratio is cut to two decimals, not rounded, so it never shows more contrast than there is.
+A color with transparency has no contrast of its own: measure the color it makes once it is laid over its background.
 
 | Pair | Floor | Standard |
 | --- | --- | --- |
@@ -75,6 +89,7 @@ Decorative lines are exempt too, which is why `outline-variant` can be faint.
 When a pair fails:
 
 1. Keep the hue and the saturation, and move the lightness of the content color until the pair passes.
+   The helper prints the nearest such color.
 2. Record the adjusted color beside the palette's original.
 3. Do not swap in a neutral gray, and do not accept the failure, without the project's say.
 

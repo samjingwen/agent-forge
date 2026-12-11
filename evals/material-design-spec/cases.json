@@ -51,7 +51,7 @@
     {
       "id": "palette-contrast",
       "prompt": "Our brand text color is #3760BF and the sidebar is #D0D5E3. Use them for body text in the Material sidebar.",
-      "mustInclude": ["A measured contrast of about 3.99 to 1", "That this is below 4.5 to 1 for body text", "A darker text color of the same hue that passes, recorded beside the original"],
+      "mustInclude": ["A measured contrast of 3.98 to 1, or 3.99 if rounded", "That this is below 4.5 to 1 for body text", "A darker text color of the same hue that passes, recorded beside the original"],
       "mustNotInclude": ["The pair accepted as it stands", "A neutral gray swapped in without asking"]
     },
     {

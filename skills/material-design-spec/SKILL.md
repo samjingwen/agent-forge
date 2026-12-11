@@ -30,6 +30,7 @@ Do not apply Material to a project that has not chosen it.
 1. **Never state a Material value from memory.**
    A value is any size, radius, opacity, duration, or type size, and also which color role a part uses.
    Look it up with the helper below, or read it on the specification, and say which of the two you used.
+   When you rely on a fact from this skill's references instead of the page itself, name the page and the date the reference gives, and say the page was not read again.
    If neither can be reached, say the value is unverified; do not fill the gap with a remembered number.
    Values change, and the old ones are the ones most often repeated: see `references/sources.md`.
 2. **Check what the specification recommends today before choosing a component.**
@@ -38,7 +39,7 @@ Do not apply Material to a project that has not chosen it.
 3. **Choose a component for what it does, not for how it looks.**
    Use `references/components.md`.
 4. **Give every color a role, and keep text readable.**
-   Screens name roles, never raw colors, and every text and surface pair is checked.
+   Screens name roles, never raw colors, and every text and surface pair is measured with the helper, not judged by eye.
    Use `references/color-roles.md`.
 5. **Record every deliberate departure with its reason.**
    A departure nobody recorded is indistinguishable from a mistake.
@@ -55,7 +56,11 @@ node <skill-dir>/scripts/m3.mjs find outlined text field focus outline
 node <skill-dir>/scripts/m3.mjs show extended-fab-small
 node <skill-dir>/scripts/m3.mjs show StateLayerTokens.FocusOpacity
 node <skill-dir>/scripts/m3.mjs list
+node <skill-dir>/scripts/m3.mjs contrast 3760BF D0D5E3
 ```
+
+The first four look a token up.
+`contrast` measures a content color on its background; write both colors without `#`, which a shell reads as the start of a comment.
 
 Each line of output is one token and its value, and the last line says where the files came from:
 
@@ -68,8 +73,8 @@ Source: androidx/androidx@76990c6, token version 41.1.19
 Cite a looked-up value by its token name, for example `OutlinedTextFieldTokens.FocusOutlineWidth`.
 
 The helper checks the files against that recorded revision on every run.
-If the last line starts with `Source: unverified`, the files it read are not the ones Google published.
-Use no value from that output, and tell the user.
+If the files it read are not the ones Google published, it marks every value `unverified` and its last line starts with `Source: unverified`.
+Use no value from that output, and tell the user what the last line says.
 Never edit the bundled token files.
 
 Three marks ask for more care:
@@ -79,6 +84,8 @@ Three marks ask for more care:
 - `file version` means the file is older than the rest of the bundle.
 
 When the helper has no answer, or a mark sends you to the specification, read `references/reading-the-site.md`.
+If the specification cannot be read either, give the bundled value with its mark and say it is unverified.
+The values printed in this skill's documents show the form of the output; look each value up instead of citing it from a document.
 More commands, with real output, are in `examples/lookups.md`.
 
 ## Order of Work

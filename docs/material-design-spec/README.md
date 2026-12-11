@@ -50,28 +50,36 @@ node <skill-dir>/scripts/m3.mjs export --objects dialog --out tokens.json
 node <skill-dir>/scripts/m3.mjs vendor --dest docs/material-3/tokens --objects dialog
 node <skill-dir>/scripts/m3.mjs diff <directory> <directory>
 node <skill-dir>/scripts/m3.mjs verify
+node <skill-dir>/scripts/m3.mjs verify --tokens docs/material-3/tokens
+node <skill-dir>/scripts/m3.mjs contrast 3760BF D0D5E3
 node <skill-dir>/scripts/m3.mjs site-script --set "Text field - Outlined"
 ```
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | A token was found, the files match, or the directories are equal. |
-| 1 | Nothing was found, the files differ from the recorded source, or the directories differ. |
+| 0 | A token was found, the files match, the directories are equal, or the contrast meets its floor. |
+| 1 | Nothing was found, the files differ from the recorded source, the directories differ, or the contrast is below its floor. |
 | 2 | The request was invalid, or the helper refused to write. |
 
 Output from `find` and `show` that carries a value ends with a `Source:` line.
-The helper recomputes the Git tree id of the bundled files on every run, so that line names the recorded revision only while the files match it.
-Otherwise the line says `Source: unverified`, and `export` and `vendor` refuse to run.
+The helper recomputes the Git tree id of the bundled token files on every run, so that line names the recorded revision only while the files match it.
+It checks token files only, because it reads nothing else: a stray file beside them, such as one a file browser leaves, changes no value and raises no alarm.
+Otherwise every value is marked `unverified`, the line says `Source: unverified` and why, and `export` and `vendor` refuse to run.
 `--tokens <directory>` reads another directory, which counts as verified only while each of its token files is byte-identical to the bundled file of the same name.
 `verify --tokens <directory>` checks a project's copy in the same way, and names each file that differs.
 
 `export` refuses to replace an existing file.
-`vendor` checks every file before it writes any, and refuses when the destination holds a token file, a license, or a `SOURCE.json` that is not its own.
+`vendor` writes the token files, their license, a `SOURCE.json` record, and a `.gitattributes` file that keeps Git from converting the copy's line endings.
+It checks every file before it writes any, and refuses when the destination holds one of those files with other content, or a Kotlin file that is not a token file.
 Its `SOURCE.json` lists every token file the destination holds, so vendoring more objects later adds to the record.
 Neither command writes inside the skill, whether the path reaches it directly, through a link, or in another letter case.
 
 The helper reads the token files as text and never compiles or runs them.
 It marks three kinds of token that need the specification as well: values Google holds back, blocks Google wrote by hand, and files older than the rest.
+
+`contrast` measures a content color on its background by the WCAG 2.2 definitions of relative luminance and contrast ratio.
+Below the floor, which is 4.5 to 1 unless `--floor` gives another, it prints the nearest lightness of the same hue and saturation that meets it.
+It cuts the printed ratio to two decimals instead of rounding, so the number never shows more contrast than there is.
 
 `site-script` prints a script for a browser tool to run inside a page of <https://m3.material.io>.
 The script opens the page's token table and returns its rows as JSON.
@@ -98,7 +106,8 @@ The tests run the real helper as a subprocess and check, among other things:
 - A table of values that were checked against the specification.
 - The tokens Google holds back, by name.
 - Each command's output and exit code, including refusals.
-- That files which are not an exact copy of the bundled ones are reported as unverified and are never exported or vendored.
+- That files which are not an exact copy of the bundled ones are reported as unverified, value by value, and are never exported or vendored.
+- The contrast calculation, against the published definitions and known reference pairs.
 - That `vendor` writes nothing when it refuses, and replaces only a record it wrote.
 - That neither `export` nor `vendor` writes inside a copy of the skill, reached directly, through a link, or in another letter case.
 - The page functions, against a stand-in for a browser page, and the generated script's syntax.
@@ -109,8 +118,9 @@ The tests run the real helper as a subprocess and check, among other things:
 
 The token files are upstream-pinned data, not maintained source.
 Do not reformat or edit them; the tree-id test fails on any change.
-The root `.gitattributes` keeps Git from converting their line endings, and those of the license files, on any platform.
-Root quality checks cover the three helper modules and the test file.
+A `.gitattributes` file inside the bundle keeps Git from converting their line endings, and those of the license files, on any platform.
+It travels with an installed copy, so the check still passes when a project commits the skill.
+Root quality checks cover the four helper modules and the test file.
 
 The tests make no live model calls and never open the specification.
 They do not establish that an agent follows the skill, or that the specification has not changed since it was read.

@@ -27,7 +27,7 @@ Everything else is unverified until checked against the first two: other skills,
 | License | Apache-2.0 |
 
 `node <skill-dir>/scripts/m3.mjs verify` proves the files still match that revision byte for byte.
-The helper repeats that check on every run, and a lookup from files that do not match ends with `Source: unverified`.
+The helper repeats that check on every run, and a lookup from files that do not match marks every value `unverified`.
 
 Three kinds of token need the specification as well.
 
@@ -79,8 +79,8 @@ That is why rule 1 forbids stating values from memory.
 
 ## Units
 
-The token files measure in `dp` and set type in `sp`; the specification's token tables show type in `pt`.
-The specification defines one `dp` as one physical pixel on a screen of density 160.
+The token files measure in `dp` and set type in `sp`; on 11 December 2026 the specification's token tables showed type in `pt`.
+On the same day its density page defined one `dp` as one physical pixel on a screen of density 160.
 On a desktop toolkit, treat `dp` and `sp` as the toolkit's own logical pixel.
 If the platform has a user setting for text size, let `sp` values follow it.
 

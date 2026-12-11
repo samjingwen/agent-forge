@@ -104,6 +104,21 @@ MotionTokens.DurationMedium2 = 300
 MotionSchemeKeyTokens.DefaultSpatial = default-spatial spring: standard damping 0.9, stiffness 700; expressive damping 0.8, stiffness 380
 ```
 
+## Measure a pair of colors
+
+Give the content color, then its background, without the `#`:
+
+```text
+$ m3 contrast 3760BF D0D5E3
+#3760BF on #D0D5E3 = 3.98 to 1
+Below the floor of 4.5 to 1.
+Nearest lightness of the same hue and saturation that meets it: #3358B0 = 4.52 to 1
+Source: WCAG 2.2, relative luminance and contrast ratio
+```
+
+The floor is 4.5 to 1 unless `--floor` gives another, and the command exits with status 1 below it.
+`references/color-roles.md` says which floor applies to which pair.
+
 ## Give the values to a project
 
 `export` writes resolved tokens as JSON for a test or a build step to read:
@@ -138,13 +153,15 @@ The real file also records the upstream directory and its Git tree id, and marks
 
 ```text
 $ m3 vendor --dest docs/material-3/tokens --objects extended-fab-small
-/path/to/project/docs/material-3/tokens holds 7 of 132 token files and their license (8 written).
+/path/to/project/docs/material-3/tokens holds 7 of 132 token files and their license.
+Token files written: 7.
 Source: androidx/androidx@76990c6, token version 41.1.19
 ```
 
 `SOURCE.json` lists every token file the directory holds, so a later `vendor` of other objects adds to it.
+A `.gitattributes` file in the directory keeps Git from converting the line endings of the copy.
 `vendor` checks every file before it writes any.
-It stops, and writes nothing, when the directory holds a token file, a license, or a `SOURCE.json` that is not its own.
+It stops, and writes nothing, when the directory already holds one of those files with other content, or a Kotlin file that is not a token file.
 Neither `export` nor `vendor` writes inside the skill.
 
 ## Check the bundle, a copy, and two versions
@@ -162,13 +179,15 @@ $ m3 verify --tokens docs/material-3/tokens
 ```
 
 The helper makes the same check on every run.
-When the files it reads are not the recorded ones, the last line of a lookup says so, and `export` and `vendor` refuse to run:
+When the files it reads are not the recorded ones, every value is marked and the last line says why, and `export` and `vendor` refuse to run:
 
 ```text
-Source: unverified. The files in /path/to/edited/tokens do not match androidx/androidx@76990c6.
+  FocusOpacity = 0.12  [unverified]
+Source: unverified. These files in /path/to/edited/tokens do not match androidx/androidx@76990c6: StateLayerTokens.kt.
 ```
 
-Use no value from output that ends this way.
+Use no value from output like this.
+When the last line names the skill's own token files, reinstall the skill.
 
 `diff` compares resolved values between two directories of token files and exits with status 1 when they differ.
 Use it when refreshing the tokens, to see exactly which values moved:

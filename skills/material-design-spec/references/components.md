@@ -88,7 +88,7 @@ Button sizes other than the default have their own objects: `ButtonXSmallTokens`
 | Sibling views inside one destination | Tabs | `PrimaryNavigationTabTokens`, `SecondaryNavigationTabTokens` |
 
 - Navigation changes where the user is; an action changes something where they are. Do not style one as the other.
-- The specification gives the navigation rail three to seven destinations and an optional floating action button.
+- On 11 December 2026 the navigation rail's guidelines page said a collapsed rail should contain three to seven navigation items, and listed the floating action button as optional.
 - Tabs are for sibling views, not for unrelated destinations.
 
 ## Feedback and overlays

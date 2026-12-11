@@ -15,7 +15,7 @@ The 132 files in `tokens/androidx/` are copied unchanged from the Android Open S
 - License: Apache License 2.0. The complete license is preserved in `licenses/androidx-LICENSE.txt`.
 
 No file was changed.
-`node scripts/m3.mjs verify` recomputes the Git tree id of the directory and compares it with the one recorded for that revision.
+`node scripts/m3.mjs verify` recomputes the Git tree id of those files and compares it with the one recorded for that revision.
 The repository has no NOTICE file at that revision.
 The files are bundled as data to be read; the helper never compiles or runs them.
 

@@ -8,6 +8,13 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import {
+  contrast,
+  formatColor,
+  luminance,
+  nearestPassing,
+  parseColor,
+} from '../../skills/material-design-spec/scripts/color.mjs';
+import {
   allTokens,
   closure,
   describe,
@@ -79,20 +86,34 @@ async function markdownFiles() {
 
 test('bundled token files hash to the Git tree recorded for the pinned upstream revision', async () => {
   assert.equal(index.files.length, PINNED.files);
-  assert.equal(await gitTreeId(tokenDirectory), PINNED.tree);
-  const others = (await fs.readdir(tokenDirectory)).filter((name) => !name.endsWith('.kt'));
-  assert.deepEqual(others, [], 'the token directory holds only token files');
+  const entries = await fs.readdir(tokenDirectory, { withFileTypes: true });
+  assert.ok(
+    entries.every((entry) => entry.isFile() && entry.name.endsWith('.kt')),
+    'the token directory holds only token files',
+  );
+  // Hashing every entry proves the whole directory, not only the files the reader loads.
+  assert.equal(
+    await gitTreeId(
+      tokenDirectory,
+      entries.map((entry) => entry.name),
+    ),
+    PINNED.tree,
+  );
 });
 
 test('changing one byte of a token file changes the tree id', async (t) => {
   const directory = await temporary(t);
   const copy = path.join(directory, 'tokens');
   await fs.cp(tokenDirectory, copy, { recursive: true });
-  assert.equal(await gitTreeId(copy), PINNED.tree);
+  assert.equal(await gitTreeId(copy, index.files), PINNED.tree);
+  assert.equal(await gitTreeId(copy, [...index.files].reverse()), PINNED.tree, 'the order given does not matter');
+  assert.notEqual(await gitTreeId(copy, index.files.slice(1)), PINNED.tree, 'a missing file changes the id');
   await fs.appendFile(path.join(copy, 'StateLayerTokens.kt'), '\n');
-  assert.notEqual(await gitTreeId(copy), PINNED.tree);
-  await fs.mkdir(path.join(copy, 'nested'));
-  assert.equal(await gitTreeId(copy), null, 'a directory that holds more than files has no flat tree id');
+  assert.notEqual(await gitTreeId(copy, index.files), PINNED.tree);
+  // Git's own id for an empty tree, and for one file holding "hello" and a newline.
+  assert.equal(await gitTreeId(copy, []), '4b825dc642cb6eb9a060e54bf8d69288fbee4904');
+  await fs.writeFile(path.join(directory, 'hello.txt'), 'hello\n');
+  assert.equal(await gitTreeId(directory, ['hello.txt']), 'aaa96ced2d9a1c8e72c56b253a0e2fe78393feb7');
 });
 
 test('every declaration in every token file is read and resolves to a described value', async () => {
@@ -389,9 +410,14 @@ test('vendor copies a selection that resolves alone, and its record lists every 
   const first = run(['vendor', '--dest', destination, '--objects', 'extended-fab-small']);
   assert.equal(first.status, 0, first.stderr);
   assert.deepEqual(first.stdout.trim().split('\n'), [
-    `${destination} holds 7 of 132 token files and their license (8 written).`,
+    `${destination} holds 7 of 132 token files and their license.`,
+    'Token files written: 7.',
     source,
   ]);
+  const beside = (await fs.readdir(destination)).filter((name) => !name.endsWith('.kt')).sort();
+  assert.deepEqual(beside, ['.gitattributes', 'LICENSE.txt', 'SOURCE.json']);
+  // A copy that is checked byte for byte tells Git to leave its line endings alone.
+  assert.equal(await fs.readFile(path.join(destination, '.gitattributes'), 'utf8'), '* -text\n');
   const record = await readRecord(destination);
   assert.equal(record.revision, PINNED.revision);
   assert.equal(record.upstreamGitTree, PINNED.tree);
@@ -410,12 +436,17 @@ test('vendor copies a selection that resolves alone, and its record lists every 
   assert.equal(alone.stdout.trim().split('\n').at(-1), source, 'an exact copy keeps its source');
   const before = await fs.stat(path.join(destination, 'SOURCE.json'));
   const repeated = run(['vendor', '--dest', destination, '--objects', 'extended-fab-small']);
-  assert.match(repeated.stdout, /holds 7 of 132 token files and their license \(0 written\)\./);
+  assert.match(repeated.stdout, /holds 7 of 132 token files and their license\.\nToken files written: 0\.\n/);
   assert.equal((await fs.stat(path.join(destination, 'SOURCE.json'))).mtimeMs, before.mtimeMs);
   // A second selection joins the first in the record, which keeps describing the whole directory.
   const second = run(['vendor', '--dest', destination, '--objects', 'state-layer']);
   assert.equal(second.status, 0, second.stderr);
-  assert.match(second.stdout, /holds 8 of 132 token files and their license \(1 written\)\./);
+  assert.match(second.stdout, /holds 8 of 132 token files and their license\.\nToken files written: 1\.\n/);
+  assert.deepEqual(
+    (await fs.readdir(destination)).filter((name) => name.includes('.tmp')),
+    [],
+    'the record is replaced without leaving a temporary file',
+  );
   const both = await readRecord(destination);
   assert.deepEqual(both.files, [...record.files, 'StateLayerTokens.kt'].sort());
   assert.deepEqual(both.files, await tokenFilesIn(destination));
@@ -430,6 +461,7 @@ test('vendor copies a selection that resolves alone, and its record lists every 
   // The worked example quotes this run, with a stand-in for the project's path.
   const lookups = await fs.readFile(path.join(skill, 'examples/lookups.md'), 'utf8');
   const quoted = first.stdout.replace(destination, '/path/to/project/docs/material-3/tokens');
+  assert.notEqual(quoted, first.stdout);
   assert.ok(lookups.includes(`$ m3 vendor --dest docs/material-3/tokens --objects extended-fab-small\n${quoted}`));
   const fresh = path.join(directory, 'fresh');
   assert.equal(run(['vendor', '--dest', fresh, '--objects', 'extended-fab-small']).status, 0);
@@ -441,7 +473,7 @@ test('vendor copies a selection that resolves alone, and its record lists every 
 test('vendor checks every file before it writes any, and replaces only a record it wrote', async (t) => {
   const directory = await temporary(t);
   const refusal = (file) =>
-    `m3: refusing to vendor: ${file} is not the recorded source's file; remove it or choose another directory\n`;
+    `m3: refusing to vendor: ${file} is not a file this command wrote; remove it or choose another directory\n`;
   // The changed file sorts last, so a copy made file by file would have written six before it.
   const edited = path.join(directory, 'edited');
   await fs.mkdir(edited);
@@ -477,6 +509,12 @@ test('vendor checks every file before it writes any, and replaces only a record 
   const license = run(['vendor', '--dest', licensed, '--objects', 'state-layer']);
   assert.equal(license.stderr, refusal(path.join(licensed, 'LICENSE.txt')));
   assert.deepEqual(await fs.readdir(licensed), ['LICENSE.txt']);
+  const attributed = path.join(directory, 'attributed');
+  await fs.mkdir(attributed);
+  await fs.writeFile(path.join(attributed, '.gitattributes'), '* text=auto\n');
+  const attributes = run(['vendor', '--dest', attributed, '--objects', 'state-layer']);
+  assert.equal(attributes.stderr, refusal(path.join(attributed, '.gitattributes')));
+  assert.deepEqual(await fs.readdir(attributed), ['.gitattributes']);
   // A record this helper did not write is never replaced, whether or not it is JSON.
   for (const content of ['{"note":"mine"}\n', '{"repository":"androidx/androidx"}\n', 'plain text\n']) {
     const owned = path.join(directory, `owned-${content.length}`);
@@ -489,6 +527,16 @@ test('vendor checks every file before it writes any, and replaces only a record 
     assert.deepEqual(await fs.readdir(owned), ['SOURCE.json']);
     assert.equal(await fs.readFile(target, 'utf8'), content);
   }
+  // A record that is a link is replaced by a file. Nothing is written where the link points.
+  const linked = path.join(directory, 'linked');
+  await fs.mkdir(linked);
+  const elsewhere = path.join(directory, 'elsewhere.json');
+  await fs.symlink(elsewhere, path.join(linked, 'SOURCE.json'));
+  const through = run(['vendor', '--dest', linked, '--objects', 'state-layer']);
+  assert.equal(through.status, 0, through.stderr);
+  await assert.rejects(fs.access(elsewhere));
+  assert.equal((await fs.lstat(path.join(linked, 'SOURCE.json'))).isSymbolicLink(), false);
+  assert.deepEqual((await readRecord(linked)).files, ['StateLayerTokens.kt']);
 });
 
 test('export and vendor never write inside the skill, however its path is spelled', async (t) => {
@@ -544,16 +592,24 @@ test('files that are not a copy of the bundled ones are called unverified and ar
   const file = path.join(changed, 'StateLayerTokens.kt');
   const text = await fs.readFile(file, 'utf8');
   await fs.writeFile(file, text.replace('const val FocusOpacity = 0.1f', 'const val FocusOpacity = 0.12f'));
-  const unverified = `Source: unverified. The files in ${changed} do not match androidx/androidx@76990c6.`;
+  const reason = `These files in ${changed} do not match androidx/androidx@76990c6: StateLayerTokens.kt.`;
   const words = ['state', 'layer', 'focus', 'opacity', '--tokens', changed];
   const found = run(['find', ...words]);
   assert.equal(found.status, 0, found.stderr);
   const lines = found.stdout.trim().split('\n');
-  assert.equal(lines[0], 'StateLayerTokens.FocusOpacity = 0.12');
-  assert.equal(lines.at(-1), unverified);
+  assert.equal(lines[0], 'StateLayerTokens.FocusOpacity = 0.12  [unverified]');
+  assert.equal(lines.at(-1), `Source: unverified. ${reason}`);
+  // Every row says so itself, including a row from a file that did not change.
+  const rows = run(['find', 'state', 'layer', '--tokens', changed]).stdout.trim().split('\n').slice(0, -1);
+  assert.ok(rows.length > 10, `only ${rows.length} rows were printed`);
+  assert.ok(rows.some((row) => !row.startsWith('StateLayerTokens.')));
+  for (const row of rows) assert.match(row, / {2}\[unverified(?:; [^\]]+)?\]$/, row);
   assert.equal(JSON.parse(run(['find', ...words, '--json']).stdout).source, null);
-  const shown = run(['show', 'StateLayerTokens.FocusOpacity', '--tokens', changed]);
-  assert.equal(shown.stdout.trim().split('\n').at(-1), unverified);
+  const shown = run(['show', 'ExtendedFabSmallTokens.LabelText', '--tokens', changed]);
+  assert.deepEqual(shown.stdout.trim().split('\n').slice(1), [
+    '  LabelText = label-large: 14sp on 20sp, weight 500, tracking 0.1sp  [unverified; held back: check m3.material.io]',
+    `Source: unverified. ${reason}`,
+  ]);
   assert.equal(JSON.parse(run(['show', 'state-layer', '--tokens', changed, '--json']).stdout).source, null);
   const refusals = [
     [['export', '--objects', 'state-layer'], 'export'],
@@ -564,8 +620,7 @@ test('files that are not a copy of the bundled ones are called unverified and ar
     const refused = run([...args, '--tokens', changed]);
     assert.equal(refused.status, 2, args.join(' '));
     assert.equal(refused.stdout, '');
-    const expected = `m3: refusing to ${action} unverified files: ${changed} does not match androidx/androidx@76990c6\n`;
-    assert.equal(refused.stderr, expected);
+    assert.equal(refused.stderr, `m3: refusing to ${action} unverified files. ${reason}\n`);
   }
   assert.deepEqual(await fs.readdir(directory), ['changed']);
   // A changed bundle says the same of itself, and of an exact copy made from it earlier.
@@ -575,12 +630,26 @@ test('files that are not a copy of the bundled ones are called unverified and ar
   await fs.cp(skill, installed, { recursive: true });
   const script = path.join(installed, 'scripts/m3.mjs');
   await fs.appendFile(path.join(installed, 'tokens/androidx/DividerTokens.kt'), '\n');
+  const broken = "The skill's own token files do not match androidx/androidx@76990c6. Reinstall the skill.";
   const own = run(['find', 'divider', 'thickness'], { script });
-  assert.match(own.stdout, /\nSource: unverified\. The files in .* do not match androidx\/androidx@76990c6\.\n$/);
-  const through = run(['find', 'state', 'layer', 'focus', 'opacity', '--tokens', copy], { script });
-  assert.match(through.stdout, /\nSource: unverified\. /);
-  assert.equal(run(['vendor', '--dest', path.join(directory, 'again')], { script }).status, 2);
+  assert.deepEqual(own.stdout.trim().split('\n'), [
+    'DividerTokens.Thickness = 1dp  [unverified]',
+    `Source: unverified. ${broken}`,
+  ]);
+  const through = run(['show', 'StateLayerTokens.FocusOpacity', '--tokens', copy], { script });
+  assert.deepEqual(through.stdout.trim().split('\n').slice(1), [
+    '  FocusOpacity = 0.1  [unverified]',
+    `Source: unverified. ${broken}`,
+  ]);
+  const again = run(['vendor', '--dest', path.join(directory, 'again')], { script });
+  assert.equal(again.status, 2);
+  assert.equal(again.stderr, `m3: refusing to vendor unverified files. ${broken}\n`);
   await assert.rejects(fs.access(path.join(directory, 'again')));
+  // More than three differing files are counted, not listed.
+  for (const name of ['ButtonTokens.kt', 'DividerTokens.kt', 'ListTokens.kt'])
+    await fs.appendFile(path.join(changed, name), '\n');
+  const many = run(['show', 'StateLayerTokens.HoverOpacity', '--tokens', changed]);
+  assert.match(many.stdout, /: ButtonTokens\.kt, DividerTokens\.kt, ListTokens\.kt, and 1 more\.\n$/);
 });
 
 test('diff reports changed, added, and removed tokens between two directories', async (t) => {
@@ -648,30 +717,137 @@ test('verify accepts the bundled files and an exact copy, and names each file th
   const differing = JSON.parse(run(['verify', '--tokens', partial, '--json']).stdout);
   assert.deepEqual([differing.matches, differing.complete], [false, false]);
   assert.deepEqual(differing.differing, ['InventedTokens.kt', 'StateLayerTokens.kt']);
-  // A bundle that gained a file, or a folder, no longer matches its recorded tree.
+  // The helper reads only token files, so a stray file or folder beside them changes no value
+  // and does not fail the check. A system file left by a file browser is the usual case.
   const installed = path.join(directory, 'installed');
   await fs.cp(skill, installed, { recursive: true });
   const script = path.join(installed, 'scripts/m3.mjs');
-  await fs.writeFile(path.join(installed, 'tokens/androidx/notes.txt'), 'stray\n');
+  await fs.writeFile(path.join(installed, 'tokens/androidx/.DS_Store'), 'stray\n');
+  await fs.mkdir(path.join(installed, 'tokens/androidx/nested'));
   const stray = run(['verify'], { script });
-  assert.equal(stray.status, 1);
+  assert.equal(stray.status, 0, stray.stderr);
+  assert.equal(stray.stdout.trim(), `132 token files match androidx/androidx@${PINNED.revision}.`);
+  assert.match(run(['find', 'divider', 'thickness'], { script }).stdout, /\nSource: androidx\/androidx@76990c6, /);
+  // A token file that Google did not publish is read, so it does fail the check.
+  await fs.writeFile(
+    path.join(installed, 'tokens/androidx/InventedTokens.kt'),
+    'internal object InventedTokens {\n    val Size = 1.0.dp\n}\n',
+  );
+  const added = run(['verify'], { script });
+  assert.equal(added.status, 1);
   assert.match(
-    stray.stdout,
+    added.stdout,
     new RegExp(
       `^The bundled token files differ from the recorded source: tree [0-9a-f]{40}, expected tree ${PINNED.tree}\\.\\n$`,
     ),
   );
-  assert.doesNotMatch(stray.stdout, new RegExp(`tree ${PINNED.tree}, expected`));
-  await fs.rm(path.join(installed, 'tokens/androidx/notes.txt'));
-  assert.equal(run(['verify'], { script }).status, 0);
-  await fs.mkdir(path.join(installed, 'tokens/androidx/nested'));
-  const nested = run(['verify'], { script });
-  assert.equal(nested.status, 1);
-  assert.equal(
-    nested.stdout,
-    `The bundled token files differ from the recorded source: the directory holds more than files, expected tree ${PINNED.tree}.\n`,
+  assert.doesNotMatch(added.stdout, new RegExp(`tree ${PINNED.tree}, expected`));
+  // A file with no version line is not one Google generated, and its rows say so plainly.
+  assert.deepEqual(run(['show', 'InventedTokens'], { script }).stdout.trim().split('\n').slice(0, 2), [
+    'InventedTokens  (InventedTokens.kt, version unknown)',
+    '  Size = 1dp  [unverified; file version unknown]',
+  ]);
+  assert.match(run(['list'], { script }).stdout, /^InventedTokens {2}1 tokens {2}version unknown$/m);
+});
+
+test('contrast follows the WCAG 2.2 definitions of relative luminance and contrast ratio', () => {
+  assert.deepEqual(parseColor('#3760BF'), [55, 96, 191]);
+  assert.deepEqual(parseColor('3760bf'), [55, 96, 191]);
+  assert.deepEqual(parseColor(' #1aF '), [17, 170, 255]);
+  for (const bad of ['', '#12', '#12345', '#1234567', 'red', '#GGGGGG', '3760BF80'])
+    assert.throws(() => parseColor(bad), /cannot read the color/, bad);
+  assert.equal(formatColor([0, 10, 255]), '#000AFF');
+  assert.equal(luminance([0, 0, 0]), 0);
+  assert.equal(luminance([255, 255, 255]), 1);
+  // Each channel alone gives its coefficient, and the three sum to one.
+  assert.equal(luminance([255, 0, 0]), 0.2126);
+  assert.equal(luminance([0, 255, 0]), 0.7152);
+  assert.equal(luminance([0, 0, 255]), 0.0722);
+  // 10 of 255 is below the 0.04045 threshold and 11 of 255 is above it, so each takes its own branch.
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} is not ${expected}`);
+  close(luminance([10, 10, 10]), 10 / 255 / 12.92);
+  close(luminance([11, 11, 11]), ((11 / 255 + 0.055) / 1.055) ** 2.4);
+  assert.ok(luminance([11, 11, 11]) > luminance([10, 10, 10]));
+  assert.equal(contrast([0, 0, 0], [255, 255, 255]), 21);
+  assert.equal(contrast([255, 255, 255], [0, 0, 0]), 21, 'the order of the two colors does not matter');
+  assert.equal(contrast([18, 52, 86], [18, 52, 86]), 1);
+  // Published reference pairs: #767676 is the lightest gray that reaches 4.5 on white, and #777777 misses it.
+  assert.ok(contrast(parseColor('767676'), parseColor('FFFFFF')) >= 4.5);
+  assert.ok(contrast(parseColor('777777'), parseColor('FFFFFF')) < 4.5);
+  assert.equal(contrast(parseColor('3760BF'), parseColor('D0D5E3')).toFixed(3), '3.988');
+});
+
+test('the nearest passing color keeps its hue, changes lightness the least, and can be absent', () => {
+  const background = parseColor('D0D5E3');
+  const content = parseColor('3760BF');
+  const nearest = nearestPassing(content, background, 4.5);
+  assert.equal(formatColor(nearest), '#3358B0');
+  assert.ok(contrast(nearest, background) >= 4.5);
+  assert.ok(luminance(nearest) < luminance(content), 'dark content on a light background gets darker');
+  // One step back toward the original, in each channel, no longer passes.
+  assert.ok(contrast([52, 89, 177], background) < 4.5);
+  assert.deepEqual(nearestPassing(content, background, 3), content, 'a color that passes is returned unchanged');
+  // Light content on a dark background gets lighter, and a gray stays gray.
+  const light = nearestPassing(parseColor('7A88CF'), parseColor('24283B'), 7);
+  assert.ok(luminance(light) > luminance(parseColor('7A88CF')));
+  assert.ok(contrast(light, parseColor('24283B')) >= 7);
+  const gray = nearestPassing(parseColor('808080'), parseColor('FFFFFF'), 4.5);
+  assert.equal(new Set(gray).size, 1);
+  assert.equal(formatColor(gray), '#767676');
+  // A mid gray background cannot give 7 to 1 to any color: black reaches about 4.7 and white about 4.5.
+  assert.equal(nearestPassing(parseColor('3760BF'), parseColor('777777'), 7), null);
+  // It gives 4.5 to 1 only to a near black, which is still a lightness of the gray that was asked about.
+  assert.equal(formatColor(nearestPassing(parseColor('808080'), parseColor('777777'), 4.5)), '#060606');
+  assert.ok(contrast(parseColor('070707'), parseColor('777777')) < 4.5);
+});
+
+test('contrast prints the ratio, the verdict, and the nearest passing color, and exits 1 below the floor', async () => {
+  const below = run(['contrast', '3760BF', 'D0D5E3']);
+  assert.equal(below.status, 1);
+  assert.deepEqual(below.stdout.trim().split('\n'), [
+    '#3760BF on #D0D5E3 = 3.98 to 1',
+    'Below the floor of 4.5 to 1.',
+    'Nearest lightness of the same hue and saturation that meets it: #3358B0 = 4.52 to 1',
+    'Source: WCAG 2.2, relative luminance and contrast ratio',
+  ]);
+  const lookups = await fs.readFile(path.join(skill, 'examples/lookups.md'), 'utf8');
+  assert.ok(lookups.includes(`$ m3 contrast 3760BF D0D5E3\n${below.stdout}`), 'the worked example quotes this run');
+  const large = run(['contrast', '#3760bf', '#d0d5e3', '--floor', '3']);
+  assert.equal(large.status, 0, large.stderr);
+  assert.deepEqual(large.stdout.trim().split('\n'), [
+    '#3760BF on #D0D5E3 = 3.98 to 1',
+    'Meets the floor of 3 to 1.',
+    'Source: WCAG 2.2, relative luminance and contrast ratio',
+  ]);
+  // The printed ratio is cut, never rounded up: #777777 on white is 4.478 and must not read as 4.48.
+  assert.match(run(['contrast', '777', 'FFF']).stdout, /^#777777 on #FFFFFF = 4\.47 to 1\nBelow the floor/);
+  const none = run(['contrast', '3760BF', '777777', '--floor', '7']);
+  assert.equal(none.status, 1);
+  assert.match(none.stdout, /\nNo lightness of that hue and saturation reaches it on #777777\.\n/);
+  const json = JSON.parse(run(['contrast', '3760BF', 'D0D5E3', '--json']).stdout);
+  assert.deepEqual(
+    { ...json, ratio: json.ratio.toFixed(3), nearest: { ...json.nearest, ratio: json.nearest.ratio.toFixed(3) } },
+    {
+      content: '#3760BF',
+      background: '#D0D5E3',
+      ratio: '3.988',
+      floor: 4.5,
+      meets: false,
+      nearest: { color: '#3358B0', ratio: '4.523' },
+    },
   );
-  assert.equal(JSON.parse(run(['verify', '--json'], { script }).stdout).tree, null);
+  assert.equal(JSON.parse(run(['contrast', '000', 'FFF', '--json']).stdout).nearest, null);
+  for (const args of [
+    ['3760BF'],
+    ['3760BF', 'D0D5E3', '000000'],
+    ['red', 'blue'],
+    ['3760BF', 'D0D5E3', '--floor', '0'],
+  ]) {
+    const invalid = run(['contrast', ...args]);
+    assert.equal(invalid.status, 2, args.join(' '));
+    assert.equal(invalid.stdout, '');
+  }
+  assert.equal(run(['contrast', '3760BF', 'D0D5E3', '--floor', 'high']).stderr, 'm3: invalid --floor\n');
 });
 
 test('an invalid request exits 2 and a help request exits 0', () => {
@@ -858,24 +1034,35 @@ test('the browser script is valid JavaScript, carries the set name safely, and m
   );
 });
 
+function specifiersIn(source) {
+  return [...source.matchAll(/\b(?:from|import)\s*['"]([^'"\n]+)['"]/g)].map((match) => match[1]);
+}
+
 test('helpers import nothing that reaches the network or starts a process', async () => {
   const scripts = (await fs.readdir(path.join(skill, 'scripts'))).sort();
-  assert.deepEqual(scripts, ['m3.mjs', 'site.mjs', 'tokens.mjs']);
+  assert.deepEqual(scripts, ['color.mjs', 'm3.mjs', 'site.mjs', 'tokens.mjs']);
   const allowed = [
     'node:crypto',
     'node:fs/promises',
     'node:path',
     'node:url',
     'node:util',
+    './color.mjs',
     './site.mjs',
     './tokens.mjs',
   ];
   for (const name of scripts) {
     const source = await fs.readFile(path.join(skill, 'scripts', name), 'utf8');
-    for (const [, specifier] of source.matchAll(/^import .* from '([^']+)';$/gm))
+    for (const specifier of specifiersIn(source))
       assert.ok(allowed.includes(specifier), `${name} imports ${specifier}`);
     assert.doesNotMatch(source, /\bfetch\(|\bimport\(|\brequire\(/, name);
   }
+  // The scan reads every static form: an import over one line or several, a bare import, and a re-export.
+  const sample =
+    "import a from 'node:one';\nimport {\n  b,\n} from 'node:two';\nimport 'node:three';\nexport * from \"node:four\";\n";
+  assert.deepEqual(specifiersIn(sample), ['node:one', 'node:two', 'node:three', 'node:four']);
+  const own = specifiersIn(await fs.readFile(path.join(skill, 'scripts/m3.mjs'), 'utf8'));
+  assert.ok(own.includes('node:fs/promises') && own.includes('./tokens.mjs'), 'the scan finds the real imports');
 });
 
 test('parsed bundle metadata, catalog, and pinned license bytes agree', async () => {
@@ -933,9 +1120,50 @@ test('parsed bundle metadata, catalog, and pinned license bytes agree', async ()
 });
 
 test('Git is told not to convert the line endings of files pinned by their bytes', async () => {
-  const attributes = (await fs.readFile(path.join(root, '.gitattributes'), 'utf8')).split('\n');
-  for (const folder of ['tokens', 'licenses'])
-    assert.ok(attributes.includes(`skills/material-design-spec/${folder}/** -text`), folder);
+  // The rules travel inside the bundle, so an installed copy keeps them wherever it is committed.
+  const attributes = (await fs.readFile(path.join(skill, '.gitattributes'), 'utf8')).split('\n');
+  for (const folder of ['tokens', 'licenses']) assert.ok(attributes.includes(`${folder}/** -text`), folder);
+});
+
+test('an installed bundle and a vendored copy stay exact through a checkout that converts line endings', async (t) => {
+  const project = await temporary(t);
+  // The user's own Git settings must not reach this repository.
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_SYSTEM: os.devNull };
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd: project, env, encoding: 'utf8', timeout: 60_000 });
+    assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
+    return result.stdout;
+  };
+  git('init', '--quiet');
+  for (const [key, value] of Object.entries({ 'core.autocrlf': 'true', 'user.name': 'Fixture' }))
+    git('config', key, value);
+  git('config', 'user.email', 'fixture@example.invalid');
+  const installed = path.join(project, '.agents/skills/material-design-spec');
+  await fs.cp(skill, installed, { recursive: true });
+  const script = path.join(installed, 'scripts/m3.mjs');
+  const copy = path.join(project, 'docs/tokens');
+  assert.equal(run(['vendor', '--dest', copy, '--objects', 'state-layer'], { script, cwd: project }).status, 0);
+  await fs.writeFile(path.join(project, 'control.txt'), 'one\ntwo\n');
+  git('add', '--all');
+  git('commit', '--quiet', '--message', 'Fixture');
+  for (const name of ['.agents', 'docs', 'control.txt'])
+    await fs.rm(path.join(project, name), { recursive: true, force: true });
+  git('checkout', '--', '.');
+  // The control proves that this checkout converts, so the files that stayed exact were protected.
+  assert.equal(await fs.readFile(path.join(project, 'control.txt'), 'utf8'), 'one\r\ntwo\r\n');
+  for (const file of [
+    path.join(installed, 'tokens/androidx/StateLayerTokens.kt'),
+    path.join(installed, 'licenses/androidx-LICENSE.txt'),
+    path.join(copy, 'StateLayerTokens.kt'),
+    path.join(copy, 'LICENSE.txt'),
+  ])
+    assert.ok(!(await fs.readFile(file)).includes('\r'), `${path.relative(project, file)} kept its line endings`);
+  const bundle = run(['verify'], { script, cwd: project });
+  assert.equal(bundle.status, 0, bundle.stdout);
+  const vendored = run(['verify', '--tokens', copy], { script, cwd: project });
+  assert.equal(vendored.status, 0, vendored.stdout);
+  const again = run(['vendor', '--dest', copy, '--objects', 'divider'], { script, cwd: project });
+  assert.equal(again.status, 0, again.stderr);
 });
 
 // The marks the helper prints after a token, rebuilt here from the token itself.
@@ -1047,9 +1275,11 @@ test('copied and relocated skill runs without root documentation, packages, or o
   assert.match(found.stdout, /^StateLayerTokens\.FocusOpacity = 0\.1\n/);
   assert.equal(run(['verify'], { script, cwd: empty }).status, 0);
   assert.equal(run(['site-script'], { script, cwd: empty }).status, 0);
+  assert.equal(run(['contrast', '000', 'FFF'], { script, cwd: empty }).status, 0);
   const copied = run(['vendor', '--dest', 'tokens', '--objects', 'state-layer'], { script, cwd: empty });
   assert.equal(copied.status, 0, copied.stderr);
   assert.deepEqual((await fs.readdir(path.join(empty, 'tokens'))).sort(), [
+    '.gitattributes',
     'LICENSE.txt',
     'SOURCE.json',
     'StateLayerTokens.kt',

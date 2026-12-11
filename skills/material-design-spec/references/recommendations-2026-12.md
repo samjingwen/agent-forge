@@ -3,6 +3,7 @@
 Use this reference before choosing a component, and treat it as a dated snapshot.
 
 Every line below was read on the component's Overview page of <https://m3.material.io> on 11 December 2026.
+The last column of each table is the date the page gives for the change, not the day the page was read.
 The pages change, so read the page itself before relying on a line, as `reading-the-site.md` describes.
 Each page is at `https://m3.material.io/components/<page>/overview`.
 
@@ -11,7 +12,7 @@ Its tokens being present is not a reason to use it.
 
 ## Withdrawn in favor of something else
 
-| No longer recommended | Use instead | Page | Dated |
+| No longer recommended | Use instead | Page | Change dated |
 | --- | --- | --- | --- |
 | Navigation drawer | Expanded navigation rail | `navigation-drawer` | May 2025 |
 | Baseline navigation rail | Collapsed navigation rail | `navigation-rail` | May 2025 |
@@ -30,7 +31,7 @@ Its tokens being present is not a reason to use it.
 
 ## Still available, with a newer form recommended for new work
 
-| Component | What the page says | Page | Dated |
+| Component | What the page says | Page | Change dated |
 | --- | --- | --- | --- |
 | Lists | An expressive list was added and is recommended for new designs; the baseline list is still available. | `lists` | Dec 2025 |
 | Menus | Vertical menus were added and are recommended for new designs; the baseline menu is still available. | `menus` | Nov 2025 |
@@ -38,7 +39,7 @@ Its tokens being present is not a reason to use it.
 
 ## Renamed or reorganized
 
-| Change | Page | Dated |
+| Change | Page | Change dated |
 | --- | --- | --- |
 | "Top app bar" is now "app bar", and the center-aligned app bar became a configuration of the small one. | `app-bars` | May 2025 |
 | Button color styles (elevated, filled, tonal, outlined, text) are configurations of one button. | `buttons` | May 2025 |
