@@ -102,6 +102,10 @@ function mismatch(index, details, check) {
   return `These files in ${index.directory} do not match ${pin(details)}: ${names}.`;
 }
 
+function counted(count, noun) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 function sourceLine(details) {
   return `Source: ${pin(details)}, token version ${details.tokens.version}`;
 }
@@ -216,7 +220,9 @@ async function list(index, options) {
   }));
   if (options.json) printJSON({ objects });
   else {
-    const rows = objects.map((row) => `${row.object}  ${row.tokens} tokens  version ${versionText(row.version)}`);
+    const rows = objects.map(
+      (row) => `${row.object}  ${counted(row.tokens, 'token')}  version ${versionText(row.version)}`,
+    );
     print(rows);
   }
   return 0;
@@ -377,7 +383,8 @@ function verdict(index, details, check) {
     return `The bundled token files differ from the recorded source: tree ${check.tree}, expected tree ${gitTree}.`;
   if (check.differing.length > 0)
     return `Token files in ${index.directory} differ from the recorded source: ${check.differing.join(', ')}.`;
-  const matching = `${index.files.length} token files match ${repository}@${revision}.`;
+  const verb = index.files.length === 1 ? 'matches' : 'match';
+  const matching = `${counted(index.files.length, 'token file')} ${verb} ${repository}@${revision}.`;
   return index.files.length === files ? matching : `${matching} This is a partial copy: the source has ${files}.`;
 }
 

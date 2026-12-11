@@ -728,6 +728,13 @@ test('verify accepts the bundled files and an exact copy, and names each file th
   );
   const report = JSON.parse(run(['verify', '--tokens', partial, '--json']).stdout);
   assert.deepEqual([report.matches, report.complete, report.files], [true, false, 2]);
+  const single = path.join(directory, 'single');
+  await fs.mkdir(single);
+  await fs.copyFile(path.join(tokenDirectory, 'DividerTokens.kt'), path.join(single, 'DividerTokens.kt'));
+  assert.equal(
+    run(['verify', '--tokens', single]).stdout.trim(),
+    `1 token file matches androidx/androidx@${PINNED.revision}. This is a partial copy: the source has 132.`,
+  );
   // A changed file and a file Google never published both differ from the source.
   await fs.appendFile(path.join(partial, 'StateLayerTokens.kt'), '\n');
   await fs.writeFile(
@@ -770,7 +777,7 @@ test('verify accepts the bundled files and an exact copy, and names each file th
   assert.doesNotMatch(added.stdout, new RegExp(`tree ${PINNED.tree}, expected`));
   assert.equal(run(['show', 'InventedTokens'], { script }).status, 2);
   // A file with no version line is not one Google generated, and the list says so plainly.
-  assert.match(run(['list'], { script }).stdout, /^InventedTokens {2}1 tokens {2}version unknown$/m);
+  assert.match(run(['list'], { script }).stdout, /^InventedTokens {2}1 token {2}version unknown$/m);
 });
 
 test('contrast follows the WCAG 2.2 definitions of relative luminance and contrast ratio', () => {
