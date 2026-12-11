@@ -23,7 +23,7 @@ Options: --tokens <directory> (default: the bundled files), --json, --limit <n> 
 
 Names accept any spelling: OutlinedTextFieldTokens, outlined-text-field, "outlined text field".
 A value marked "held back" is one Google has not updated in these files: check m3.material.io.
-No value is printed from token files that do not match the recorded source: run verify to see why.
+find, show, export, and vendor refuse token files that do not match the recorded source: run verify.
 Exit: 0 found, equal, or contrast met; 1 nothing found, a difference, or contrast not met;
       2 invalid request or a refusal.
 `;
@@ -274,7 +274,7 @@ async function standing(target) {
 async function planCopy(bytes, target) {
   const existing = await standing(target);
   if (existing && !bytes?.equals(existing)) throw notOurs(target);
-  return { target, bytes: existing ? null : bytes, flag: 'wx' };
+  return { target, bytes: existing ? null : bytes };
 }
 
 function parseRecord(bytes) {
@@ -285,16 +285,28 @@ function parseRecord(bytes) {
   }
 }
 
+// Writes beside the target and renames over it, so the record is replaced whole or not at all.
+async function replaceFile(target, bytes) {
+  const temporary = `${target}.${process.pid}.tmp`;
+  await fs.writeFile(temporary, bytes, { flag: 'wx' });
+  try {
+    await fs.rename(temporary, target);
+  } catch (error) {
+    await fs.rm(temporary, { force: true });
+    throw error;
+  }
+}
+
 // The record may be replaced only when this helper wrote it, for the same upstream directory.
 async function planRecord(target, record, details) {
   const bytes = Buffer.from(`${JSON.stringify(record, null, 2)}\n`);
   const existing = await standing(target);
-  if (!existing) return { target, bytes, flag: 'wx' };
+  if (!existing) return { target, bytes };
   const old = parseRecord(existing);
   const own =
     old?.repository === details.tokens.repository && old?.path === details.tokens.path && Array.isArray(old?.files);
   if (!own) throw notOurs(target);
-  return { target, bytes: existing.equals(bytes) ? null : bytes, flag: 'w' };
+  return { target, bytes: existing.equals(bytes) ? null : bytes, replace: true };
 }
 
 async function vendor(index, options) {
@@ -319,7 +331,11 @@ async function vendor(index, options) {
   const record = { ...upstream(details), complete: files.length === details.tokens.files, files };
   copies.push(await planRecord(path.join(destination, 'SOURCE.json'), record, details));
   await fs.mkdir(destination, { recursive: true });
-  for (const copy of copies) if (copy.bytes) await fs.writeFile(copy.target, copy.bytes, { flag: copy.flag });
+  for (const copy of copies) {
+    if (!copy.bytes) continue;
+    if (copy.replace) await replaceFile(copy.target, copy.bytes);
+    else await fs.writeFile(copy.target, copy.bytes, { flag: 'wx' });
+  }
   const beside = 'LICENSE.txt, SOURCE.json, and .gitattributes';
   print([
     `${destination} holds ${files.length} of ${details.tokens.files} token files, with ${beside}.`,
@@ -348,6 +364,7 @@ async function diff(directories, options) {
       ...changes.added.map((change) => `+ ${change.id} = ${change.text}`),
       ...changes.removed.map((change) => `- ${change.id} = ${change.text}`),
       `${changes.changed.length} changed, ${changes.added.length} added, ${changes.removed.length} removed`,
+      'Neither directory was checked against the recorded source.',
     ];
     print(lines);
   }

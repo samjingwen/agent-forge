@@ -27,7 +27,8 @@ Everything else is unverified until checked against the first two: other skills,
 | License | Apache-2.0 |
 
 `node <skill-dir>/scripts/m3.mjs verify` proves the files still match that revision byte for byte.
-The helper repeats that check on every run, and prints no value from files that do not match.
+The helper repeats that check on every run: `find`, `show`, `export`, and `vendor` give no value from files that do not match.
+`diff` compares any two directories as they are, and says that it checked neither.
 
 Three kinds of token need the specification as well.
 

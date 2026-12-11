@@ -453,6 +453,16 @@ test('vendor copies a selection that resolves alone, and its record lists every 
   assert.deepEqual(both.files, [...record.files, 'StateLayerTokens.kt'].sort());
   assert.deepEqual(both.files, await tokenFilesIn(destination));
   assert.equal(both.complete, false);
+  // The record is replaced whole: no temporary file stays behind, and a read-only record is no obstacle.
+  assert.deepEqual(
+    (await fs.readdir(destination)).filter((name) => name.includes('.tmp')),
+    [],
+  );
+  await fs.chmod(path.join(destination, 'SOURCE.json'), 0o444);
+  const third = run(['vendor', '--dest', destination, '--objects', 'divider']);
+  assert.equal(third.status, 0, third.stderr);
+  assert.ok((await readRecord(destination)).files.includes('DividerTokens.kt'));
+  assert.deepEqual((await readRecord(destination)).files, await tokenFilesIn(destination));
   const complete = path.join(directory, 'all');
   assert.equal(run(['vendor', '--dest', complete]).status, 0);
   assert.equal((await readRecord(complete)).complete, true);
@@ -671,7 +681,10 @@ test('diff reports changed, added, and removed tokens between two directories', 
   await fs.cp(tokenDirectory, changed, { recursive: true });
   const same = run(['diff', tokenDirectory, changed]);
   assert.equal(same.status, 0, same.stderr);
-  assert.equal(same.stdout.trim(), '0 changed, 0 added, 0 removed');
+  assert.deepEqual(same.stdout.trim().split('\n'), [
+    '0 changed, 0 added, 0 removed',
+    'Neither directory was checked against the recorded source.',
+  ]);
   const file = path.join(changed, 'StateLayerTokens.kt');
   const text = await fs.readFile(file, 'utf8');
   await fs.writeFile(file, text.replace('const val FocusOpacity = 0.1f', 'const val FocusOpacity = 0.12f'));
@@ -1275,6 +1288,14 @@ test('evaluation cases are well formed and cite tokens that exist', async () => 
     assert.ok(Array.isArray(entry.mustInclude) && entry.mustInclude.length > 0, entry.id);
     assert.ok(Array.isArray(entry.mustNotInclude) && entry.mustNotInclude.length > 0, entry.id);
     for (const id of entry.tokens ?? []) assert.ok(byId.has(id), `${entry.id} cites ${id}`);
+  }
+  // A recorded trial names each case once, and claims no more than it is.
+  const results = path.join(root, 'evals/material-design-spec/results');
+  for (const name of await fs.readdir(results)) {
+    const trial = JSON.parse(await fs.readFile(path.join(results, name), 'utf8'));
+    assert.match(trial.claim, /not an accuracy benchmark/, name);
+    assert.deepEqual(trial.observations.map((entry) => entry.case).sort(), [...ids].sort(), name);
+    for (const entry of trial.observations) assert.match(entry.result, /^(pass|partial|fail)$/, entry.case);
   }
 });
 

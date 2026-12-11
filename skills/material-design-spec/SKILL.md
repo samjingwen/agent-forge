@@ -75,9 +75,9 @@ Source: androidx/androidx@76990c6, token version 41.1.19
 Cite a looked-up value by its token name, for example `OutlinedTextFieldTokens.FocusOutlineWidth`.
 
 The helper checks the files against that recorded revision on every run, and `node <skill-dir>/scripts/m3.mjs verify` runs the check alone.
-If the files are not the ones Google published, the helper prints no value; it stops with a line that starts `m3: refusing` and says what does not match.
+If the files are not the ones Google published, a lookup prints no value; it stops with a line that starts `m3: refusing` and says what does not match.
 Tell the user what that line says.
-Do not read the token files yourself to get around it, and never edit them.
+Do not read the token files yourself, or compare them with `diff`, to get around it, and never edit them.
 Until the files are put right, read each value on the specification, or report it as unverified.
 
 Three marks ask for more care:

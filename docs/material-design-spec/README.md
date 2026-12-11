@@ -67,7 +67,7 @@ It checks token files only, because it reads nothing else: a stray file beside t
 Otherwise `find`, `show`, `export`, and `vendor` all refuse, so no value from those files can be taken for Google's; the refusal names the files that differ, or says to reinstall the skill.
 `--tokens <directory>` reads another directory, which counts as verified only while each of its token files is byte-identical to the bundled file of the same name.
 `verify --tokens <directory>` checks a project's copy in the same way, and names each file that differs.
-`list`, `verify`, and `diff` state no value as Google's, so they work on any directory.
+`list` and `verify` print no value, and `diff` compares two directories as they are and says that it checked neither, so those three work on any directory.
 
 `export` refuses to replace an existing file.
 `vendor` writes the token files, their license, a `SOURCE.json` record, and a `.gitattributes` file that keeps Git from converting the line endings of those files and of no other.
@@ -107,7 +107,7 @@ The tests run the real helper as a subprocess and check, among other things:
 - A table of values that were checked against the specification.
 - The tokens Google holds back, by name.
 - Each command's output and exit code, including refusals.
-- That no value is printed, exported, or vendored from files which are not an exact copy of the bundled ones.
+- That `find`, `show`, `export`, and `vendor` give no value from files which are not an exact copy of the bundled ones.
 - The contrast calculation, against the published definitions and known reference pairs.
 - That `vendor` writes nothing when it refuses, and replaces only a record it wrote.
 - That neither `export` nor `vendor` writes inside a copy of the skill, reached directly, through a link, or in another letter case.
@@ -129,6 +129,7 @@ They do not establish that an agent follows the skill, or that the specification
 For manual or opt-in model evaluation, use the prompts and criteria in [`evals/material-design-spec/cases.json`](../../evals/material-design-spec/cases.json).
 Read each answer against every criterion.
 The fixtures do not run a model or produce an automated verdict.
+The [trial of 12 December 2026](../../evals/material-design-spec/results/2026-12-12.json) records one live run per case, what each earlier run changed in the skill, and the limits of the method.
 
 ## Provenance and Updates
 

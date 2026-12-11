@@ -179,7 +179,7 @@ $ m3 verify --tokens docs/material-3/tokens
 ```
 
 The helper makes the same check on every run.
-When the files it reads are not the recorded ones, it prints no value, and `export` and `vendor` refuse as well:
+When the files it reads are not the recorded ones, `find` and `show` print no value, and `export` and `vendor` refuse as well:
 
 ```text
 $ m3 show StateLayerTokens.FocusOpacity --tokens /path/to/edited/tokens
@@ -195,6 +195,7 @@ Use it when refreshing the tokens, to see exactly which values moved:
 $ m3 diff tokens/androidx /path/to/newer/tokens
 ~ StateLayerTokens.FocusOpacity: 0.1 -> 0.12
 1 changed, 0 added, 0 removed
+Neither directory was checked against the recorded source.
 ```
 
 That last block is an illustration of the format, not a real change.
