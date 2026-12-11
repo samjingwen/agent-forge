@@ -211,7 +211,9 @@ test('parsed bundle metadata, catalog, and independently pinned upstream byte co
   assert.equal(upstream.source, 'https://github.com/danyuchn/asd-ste100-skill');
   assert.equal(upstream.license, 'MIT');
   assert.deepEqual(upstream.unchangedFiles, pinned);
-  for (const [file, expected] of Object.entries(pinned))
+  // Git must not convert the line endings of files that are pinned by their bytes.
+  const attributes = (await fs.readFile(path.join(root, '.gitattributes'), 'utf8')).split('\n');
+  for (const [file, expected] of Object.entries(pinned)) {
     assert.equal(
       createHash('sha256')
         .update(await fs.readFile(path.join(skill, file)))
@@ -219,6 +221,8 @@ test('parsed bundle metadata, catalog, and independently pinned upstream byte co
       expected,
       file,
     );
+    assert.ok(attributes.includes(`skills/plainspoken/${file} -text`), `${file} is exempt from line-ending conversion`);
+  }
   assert.equal(record.source, upstream.source);
   assert.equal(record.revision, upstream.revision);
   assert.equal(record.license, 'MIT');

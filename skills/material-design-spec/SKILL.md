@@ -57,7 +57,7 @@ node <skill-dir>/scripts/m3.mjs show StateLayerTokens.FocusOpacity
 node <skill-dir>/scripts/m3.mjs list
 ```
 
-Each line of output is one token and its value, followed by where the files came from:
+Each line of output is one token and its value, and the last line says where the files came from:
 
 ```text
 OutlinedTextFieldTokens.FocusOutlineWidth = 3dp
@@ -66,6 +66,11 @@ Source: androidx/androidx@76990c6, token version 41.1.19
 ```
 
 Cite a looked-up value by its token name, for example `OutlinedTextFieldTokens.FocusOutlineWidth`.
+
+The helper checks the files against that recorded revision on every run.
+If the last line starts with `Source: unverified`, the files it read are not the ones Google published.
+Use no value from that output, and tell the user.
+Never edit the bundled token files.
 
 Three marks ask for more care:
 

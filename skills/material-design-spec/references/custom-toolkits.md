@@ -24,6 +24,7 @@ Use this reference when the project's toolkit has no Material components, so eac
 
    `vendor` copies Google's files unchanged, with their license and a record of the source.
    `export` writes the same tokens as resolved JSON, which a test in any language can read.
+   `node <skill-dir>/scripts/m3.mjs verify --tokens docs/material-3/tokens` checks at any time that the copy is still exact.
 4. **Test the constants against that copy.**
    The test fails when a constant differs from its token, unless the difference is a recorded departure.
 

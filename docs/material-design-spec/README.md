@@ -57,10 +57,18 @@ node <skill-dir>/scripts/m3.mjs site-script --set "Text field - Outlined"
 | --- | --- |
 | 0 | A token was found, the files match, or the directories are equal. |
 | 1 | Nothing was found, the files differ from the recorded source, or the directories differ. |
-| 2 | The request was invalid, or a file would have been replaced. |
+| 2 | The request was invalid, or the helper refused to write. |
 
-`export` refuses to replace an existing file, and `vendor` refuses to replace a file that differs from the bundled one.
-Neither writes inside the skill.
+Output from `find` and `show` that carries a value ends with a `Source:` line.
+The helper recomputes the Git tree id of the bundled files on every run, so that line names the recorded revision only while the files match it.
+Otherwise the line says `Source: unverified`, and `export` and `vendor` refuse to run.
+`--tokens <directory>` reads another directory, which counts as verified only while each of its token files is byte-identical to the bundled file of the same name.
+`verify --tokens <directory>` checks a project's copy in the same way, and names each file that differs.
+
+`export` refuses to replace an existing file.
+`vendor` checks every file before it writes any, and refuses when the destination holds a token file, a license, or a `SOURCE.json` that is not its own.
+Its `SOURCE.json` lists every token file the destination holds, so vendoring more objects later adds to the record.
+Neither command writes inside the skill, whether the path reaches it directly, through a link, or in another letter case.
 
 The helper reads the token files as text and never compiles or runs them.
 It marks three kinds of token that need the specification as well: values Google holds back, blocks Google wrote by hand, and files older than the rest.
@@ -90,14 +98,18 @@ The tests run the real helper as a subprocess and check, among other things:
 - A table of values that were checked against the specification.
 - The tokens Google holds back, by name.
 - Each command's output and exit code, including refusals.
+- That files which are not an exact copy of the bundled ones are reported as unverified and are never exported or vendored.
+- That `vendor` writes nothing when it refuses, and replaces only a record it wrote.
+- That neither `export` nor `vendor` writes inside a copy of the skill, reached directly, through a link, or in another letter case.
 - The page functions, against a stand-in for a browser page, and the generated script's syntax.
 - That no helper imports a module that reaches the network or starts a process.
 - That the skill metadata, `manifest.json`, `catalog/external-tools.json`, and the license files' pinned SHA-256 values agree.
-- That every token and value quoted in the skill's own documents matches the bundled files.
+- That every token, value, and mark quoted in the skill's own documents matches the bundled files.
 - That a copied, relocated installation works from an empty directory.
 
 The token files are upstream-pinned data, not maintained source.
 Do not reformat or edit them; the tree-id test fails on any change.
+The root `.gitattributes` keeps Git from converting their line endings, and those of the license files, on any platform.
 Root quality checks cover the three helper modules and the test file.
 
 The tests make no live model calls and never open the specification.
@@ -118,3 +130,5 @@ The specification was last read on 11 December 2026.
 Facts taken from it carry that date in the skill's references.
 
 To bring the tokens or the dated references up to date, follow [the refresh procedure](upstream-refresh.md).
+After a refresh, a project's copy made from the older files no longer verifies wherever a file changed.
+Delete that copy and vendor it again; `vendor` refuses to mix files of two revisions in one directory.

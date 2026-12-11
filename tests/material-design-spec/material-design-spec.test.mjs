@@ -91,6 +91,8 @@ test('changing one byte of a token file changes the tree id', async (t) => {
   assert.equal(await gitTreeId(copy), PINNED.tree);
   await fs.appendFile(path.join(copy, 'StateLayerTokens.kt'), '\n');
   assert.notEqual(await gitTreeId(copy), PINNED.tree);
+  await fs.mkdir(path.join(copy, 'nested'));
+  assert.equal(await gitTreeId(copy), null, 'a directory that holds more than files has no flat tree id');
 });
 
 test('every declaration in every token file is read and resolves to a described value', async () => {
@@ -305,6 +307,8 @@ test('find prints matching tokens with their source and exits 1 when nothing mat
   assert.equal(json.matches, json.tokens.length);
   assert.equal(json.tokens[0].id, 'StateLayerTokens.FocusOpacity');
   assert.deepEqual(json.tokens[0].value, { kind: 'number', value: 0.1 });
+  assert.equal(json.source.revision, PINNED.revision);
+  assert.equal(json.source.upstreamGitTree, PINNED.tree);
   const none = run(['find', 'zebra', 'crossing']);
   assert.equal(none.status, 1);
   assert.match(none.stdout, /No token matches every word/);
@@ -316,7 +320,22 @@ test('show prints one object or one token, and offers close names for an unknown
   assert.match(object.stdout, /^ExtendedFabSmallTokens {2}\(ExtendedFabSmallTokens\.kt, version 41\.1\.19\)\n/);
   assert.match(object.stdout, /\n {2}ContainerHeight = 56dp\n/);
   const one = run(['show', 'StateLayerTokens.focusopacity']);
-  assert.deepEqual(one.stdout.trim().split('\n').slice(1, 2), ['  FocusOpacity = 0.1']);
+  assert.deepEqual(one.stdout.trim().split('\n'), [
+    'StateLayerTokens  (StateLayerTokens.kt, version 41.1.19)',
+    '  FocusOpacity = 0.1',
+    'Source: androidx/androidx@76990c6, token version 41.1.19',
+  ]);
+  // A row carries the same marks as `find` prints, so it can be quoted without its heading.
+  const older = run(['show', 'NavigationDrawerTokens.ActiveIndicatorHeight']);
+  assert.deepEqual(older.stdout.trim().split('\n').slice(0, 2), [
+    'NavigationDrawerTokens  (NavigationDrawerTokens.kt, version v0_210)',
+    '  ActiveIndicatorHeight = 56dp  [file version v0_210]',
+  ]);
+  const held = run(['show', 'ExtendedFabSmallTokens.LabelText']);
+  assert.match(held.stdout, /\n {2}LabelText = label-large: .* {2}\[held back: check m3\.material\.io\]\n/);
+  const json = JSON.parse(run(['show', 'state-layer', '--json']).stdout);
+  assert.equal(json.tokens.length, 5);
+  assert.equal(json.source.revision, PINNED.revision);
   const unknown = run(['show', 'navigation']);
   assert.equal(unknown.status, 1);
   assert.match(unknown.stdout, /Close names: .*NavigationRailExpandedTokens/);
@@ -355,16 +374,30 @@ test('export writes resolved tokens as JSON and refuses to replace a file', asyn
   assert.equal(run(['export', '--objects', 'no-such-object']).status, 2);
 });
 
-test('vendor copies a selection that resolves alone, repeats safely, and keeps a changed file', async (t) => {
+async function readRecord(directory) {
+  return JSON.parse(await fs.readFile(path.join(directory, 'SOURCE.json'), 'utf8'));
+}
+
+async function tokenFilesIn(directory) {
+  return (await fs.readdir(directory)).filter((name) => name.endsWith('.kt')).sort();
+}
+
+test('vendor copies a selection that resolves alone, and its record lists every token file it holds', async (t) => {
   const directory = await temporary(t);
   const destination = path.join(directory, 'docs/tokens');
+  const source = 'Source: androidx/androidx@76990c6, token version 41.1.19';
   const first = run(['vendor', '--dest', destination, '--objects', 'extended-fab-small']);
   assert.equal(first.status, 0, first.stderr);
-  assert.match(first.stdout, /Copied 7 token files and their license to .* \(8 new\)\./);
-  const record = JSON.parse(await fs.readFile(path.join(destination, 'SOURCE.json'), 'utf8'));
+  assert.deepEqual(first.stdout.trim().split('\n'), [
+    `${destination} holds 7 of 132 token files and their license (8 written).`,
+    source,
+  ]);
+  const record = await readRecord(destination);
   assert.equal(record.revision, PINNED.revision);
+  assert.equal(record.upstreamGitTree, PINNED.tree);
   assert.equal(record.complete, false);
   assert.equal(record.files.length, 7);
+  assert.deepEqual(record.files, await tokenFilesIn(destination));
   assert.equal(await sha256(path.join(destination, 'LICENSE.txt')), PINNED.licenses['licenses/androidx-LICENSE.txt']);
   for (const file of record.files)
     assert.deepEqual(
@@ -374,18 +407,180 @@ test('vendor copies a selection that resolves alone, repeats safely, and keeps a
   const alone = run(['show', 'extended-fab-small', '--tokens', destination]);
   assert.equal(alone.status, 0, alone.stderr);
   assert.match(alone.stdout, /ContainerShape = corner-large: 16dp/);
-  assert.match(run(['vendor', '--dest', destination, '--objects', 'extended-fab-small']).stdout, /\(0 new\)/);
-  await fs.appendFile(path.join(destination, 'MeasurementTokens.kt'), '// edited\n');
-  const refused = run(['vendor', '--dest', destination, '--objects', 'extended-fab-small']);
-  assert.equal(refused.status, 2);
-  assert.match(refused.stderr, /refusing to replace a different file/);
-  assert.match(await fs.readFile(path.join(destination, 'MeasurementTokens.kt'), 'utf8'), /\/\/ edited\n$/);
+  assert.equal(alone.stdout.trim().split('\n').at(-1), source, 'an exact copy keeps its source');
+  const before = await fs.stat(path.join(destination, 'SOURCE.json'));
+  const repeated = run(['vendor', '--dest', destination, '--objects', 'extended-fab-small']);
+  assert.match(repeated.stdout, /holds 7 of 132 token files and their license \(0 written\)\./);
+  assert.equal((await fs.stat(path.join(destination, 'SOURCE.json'))).mtimeMs, before.mtimeMs);
+  // A second selection joins the first in the record, which keeps describing the whole directory.
+  const second = run(['vendor', '--dest', destination, '--objects', 'state-layer']);
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /holds 8 of 132 token files and their license \(1 written\)\./);
+  const both = await readRecord(destination);
+  assert.deepEqual(both.files, [...record.files, 'StateLayerTokens.kt'].sort());
+  assert.deepEqual(both.files, await tokenFilesIn(destination));
+  assert.equal(both.complete, false);
   const complete = path.join(directory, 'all');
   assert.equal(run(['vendor', '--dest', complete]).status, 0);
-  assert.equal(JSON.parse(await fs.readFile(path.join(complete, 'SOURCE.json'), 'utf8')).complete, true);
+  assert.equal((await readRecord(complete)).complete, true);
+  assert.equal((await readRecord(complete)).files.length, PINNED.files);
+  const whole = run(['verify', '--tokens', complete]);
+  assert.equal(whole.stdout.trim(), `132 token files match androidx/androidx@${PINNED.revision}.`);
   assert.equal(run(['vendor']).status, 2);
+  // The worked example quotes this run, with a stand-in for the project's path.
+  const lookups = await fs.readFile(path.join(skill, 'examples/lookups.md'), 'utf8');
+  const quoted = first.stdout.replace(destination, '/path/to/project/docs/material-3/tokens');
+  assert.ok(lookups.includes(`$ m3 vendor --dest docs/material-3/tokens --objects extended-fab-small\n${quoted}`));
+  const fresh = path.join(directory, 'fresh');
+  assert.equal(run(['vendor', '--dest', fresh, '--objects', 'extended-fab-small']).status, 0);
+  const checked = run(['verify', '--tokens', fresh]);
+  assert.ok(lookups.includes(`$ m3 verify --tokens docs/material-3/tokens\n${checked.stdout}`));
+  assert.ok(lookups.includes(`$ m3 verify\n${run(['verify']).stdout}`));
+});
+
+test('vendor checks every file before it writes any, and replaces only a record it wrote', async (t) => {
+  const directory = await temporary(t);
+  const refusal = (file) =>
+    `m3: refusing to vendor: ${file} is not the recorded source's file; remove it or choose another directory\n`;
+  // The changed file sorts last, so a copy made file by file would have written six before it.
+  const edited = path.join(directory, 'edited');
+  await fs.mkdir(edited);
+  const wanted = closure(index, ['ExtendedFabSmallTokens']).map((name) => index.objects.get(name).file);
+  const last = wanted.sort().at(-1);
+  await fs.writeFile(path.join(edited, last), '// edited\n');
+  const refused = run(['vendor', '--dest', edited, '--objects', 'extended-fab-small']);
+  assert.equal(refused.status, 2);
+  assert.equal(refused.stdout, '');
+  assert.equal(refused.stderr, refusal(path.join(edited, last)));
+  assert.deepEqual(await fs.readdir(edited), [last]);
+  assert.equal(await fs.readFile(path.join(edited, last), 'utf8'), '// edited\n');
+  // A token file the selection does not name is checked too, because the record would list it.
+  const stale = path.join(directory, 'stale');
+  assert.equal(run(['vendor', '--dest', stale, '--objects', 'state-layer']).status, 0);
+  const record = await fs.readFile(path.join(stale, 'SOURCE.json'), 'utf8');
+  await fs.appendFile(path.join(stale, 'StateLayerTokens.kt'), '// edited\n');
+  const unselected = run(['vendor', '--dest', stale, '--objects', 'divider']);
+  assert.equal(unselected.status, 2);
+  assert.equal(unselected.stderr, refusal(path.join(stale, 'StateLayerTokens.kt')));
+  assert.deepEqual(await tokenFilesIn(stale), ['StateLayerTokens.kt']);
+  assert.equal(await fs.readFile(path.join(stale, 'SOURCE.json'), 'utf8'), record);
+  // So is a Kotlin file that Google never published, and a license that is someone else's.
+  const foreign = path.join(directory, 'foreign');
+  await fs.mkdir(foreign);
+  await fs.writeFile(path.join(foreign, 'Main.kt'), 'fun main() {}\n');
+  const unknown = run(['vendor', '--dest', foreign, '--objects', 'state-layer']);
+  assert.equal(unknown.stderr, refusal(path.join(foreign, 'Main.kt')));
+  assert.deepEqual(await fs.readdir(foreign), ['Main.kt']);
+  const licensed = path.join(directory, 'licensed');
+  await fs.mkdir(licensed);
+  await fs.writeFile(path.join(licensed, 'LICENSE.txt'), 'All rights reserved.\n');
+  const license = run(['vendor', '--dest', licensed, '--objects', 'state-layer']);
+  assert.equal(license.stderr, refusal(path.join(licensed, 'LICENSE.txt')));
+  assert.deepEqual(await fs.readdir(licensed), ['LICENSE.txt']);
+  // A record this helper did not write is never replaced, whether or not it is JSON.
+  for (const content of ['{"note":"mine"}\n', '{"repository":"androidx/androidx"}\n', 'plain text\n']) {
+    const owned = path.join(directory, `owned-${content.length}`);
+    await fs.mkdir(owned);
+    await fs.writeFile(path.join(owned, 'SOURCE.json'), content);
+    const kept = run(['vendor', '--dest', owned, '--objects', 'state-layer']);
+    assert.equal(kept.status, 2, content);
+    const target = path.join(owned, 'SOURCE.json');
+    assert.equal(kept.stderr, `m3: refusing to replace a file this helper did not write: ${target}\n`);
+    assert.deepEqual(await fs.readdir(owned), ['SOURCE.json']);
+    assert.equal(await fs.readFile(target, 'utf8'), content);
+  }
+});
+
+test('export and vendor never write inside the skill, however its path is spelled', async (t) => {
+  const directory = await temporary(t);
+  // A copy stands in for the installed skill, so a guard that failed could not touch this repository.
+  const installed = path.join(directory, 'Installed/material-design-spec');
+  await fs.cp(skill, installed, { recursive: true });
+  const script = path.join(installed, 'scripts/m3.mjs');
+  const contents = async () => (await fs.readdir(installed, { recursive: true })).sort();
+  const before = await contents();
+  const link = path.join(directory, 'link');
+  await fs.symlink(installed, link);
+  const spellings = [installed, link];
+  // On a file system that ignores case, the same directory answers to other spellings.
+  const shouted = path.join(directory, 'INSTALLED/MATERIAL-DESIGN-SPEC');
+  const ignoresCase = await fs.stat(shouted).then(
+    () => true,
+    () => false,
+  );
+  if (ignoresCase) spellings.push(shouted);
+  for (const spelling of spellings) {
+    const attempts = [
+      ['export', '--objects', 'dialog', '--out', path.join(spelling, 'tokens/androidx/x.json')],
+      ['export', '--out', path.join(spelling, 'new/folder/x.json')],
+      ['vendor', '--objects', 'state-layer', '--dest', path.join(spelling, 'tokens/copy')],
+      ['vendor', '--dest', spelling],
+    ];
+    for (const args of attempts) {
+      const refused = run(args, { script, cwd: directory });
+      assert.equal(refused.status, 2, args.join(' '));
+      assert.equal(refused.stderr, `m3: refusing to write inside the skill: ${args.at(-1)}\n`);
+    }
+  }
+  const relative = run(['export', '--out', 'x.json'], { script, cwd: path.join(installed, 'references') });
+  assert.equal(relative.status, 2);
+  assert.match(relative.stderr, /^m3: refusing to write inside the skill: /);
+  assert.deepEqual(await contents(), before);
+  assert.equal(run(['verify'], { script, cwd: directory }).status, 0);
+  // The folder that holds the skill is not the skill.
+  const beside = path.join(directory, 'Installed/tokens.json');
+  const allowed = run(['export', '--objects', 'state-layer', '--out', beside], { script, cwd: directory });
+  assert.equal(allowed.status, 0, allowed.stderr);
+  assert.deepEqual(Object.keys(JSON.parse(await fs.readFile(beside, 'utf8')).objects), ['StateLayerTokens']);
+  // The same holds for the bundle in this repository.
   assert.equal(run(['vendor', '--dest', path.join(skill, 'tokens/copy')]).status, 2);
   await assert.rejects(fs.access(path.join(skill, 'tokens/copy')));
+});
+
+test('files that are not a copy of the bundled ones are called unverified and are never exported', async (t) => {
+  const directory = await temporary(t);
+  const changed = path.join(directory, 'changed');
+  await fs.cp(tokenDirectory, changed, { recursive: true });
+  const file = path.join(changed, 'StateLayerTokens.kt');
+  const text = await fs.readFile(file, 'utf8');
+  await fs.writeFile(file, text.replace('const val FocusOpacity = 0.1f', 'const val FocusOpacity = 0.12f'));
+  const unverified = `Source: unverified. The files in ${changed} do not match androidx/androidx@76990c6.`;
+  const words = ['state', 'layer', 'focus', 'opacity', '--tokens', changed];
+  const found = run(['find', ...words]);
+  assert.equal(found.status, 0, found.stderr);
+  const lines = found.stdout.trim().split('\n');
+  assert.equal(lines[0], 'StateLayerTokens.FocusOpacity = 0.12');
+  assert.equal(lines.at(-1), unverified);
+  assert.equal(JSON.parse(run(['find', ...words, '--json']).stdout).source, null);
+  const shown = run(['show', 'StateLayerTokens.FocusOpacity', '--tokens', changed]);
+  assert.equal(shown.stdout.trim().split('\n').at(-1), unverified);
+  assert.equal(JSON.parse(run(['show', 'state-layer', '--tokens', changed, '--json']).stdout).source, null);
+  const refusals = [
+    [['export', '--objects', 'state-layer'], 'export'],
+    [['export', '--out', path.join(directory, 'tokens.json')], 'export'],
+    [['vendor', '--dest', path.join(directory, 'copy'), '--objects', 'state-layer'], 'vendor'],
+  ];
+  for (const [args, action] of refusals) {
+    const refused = run([...args, '--tokens', changed]);
+    assert.equal(refused.status, 2, args.join(' '));
+    assert.equal(refused.stdout, '');
+    const expected = `m3: refusing to ${action} unverified files: ${changed} does not match androidx/androidx@76990c6\n`;
+    assert.equal(refused.stderr, expected);
+  }
+  assert.deepEqual(await fs.readdir(directory), ['changed']);
+  // A changed bundle says the same of itself, and of an exact copy made from it earlier.
+  const copy = path.join(directory, 'copy');
+  assert.equal(run(['vendor', '--dest', copy, '--objects', 'state-layer']).status, 0);
+  const installed = path.join(directory, 'installed');
+  await fs.cp(skill, installed, { recursive: true });
+  const script = path.join(installed, 'scripts/m3.mjs');
+  await fs.appendFile(path.join(installed, 'tokens/androidx/DividerTokens.kt'), '\n');
+  const own = run(['find', 'divider', 'thickness'], { script });
+  assert.match(own.stdout, /\nSource: unverified\. The files in .* do not match androidx\/androidx@76990c6\.\n$/);
+  const through = run(['find', 'state', 'layer', 'focus', 'opacity', '--tokens', copy], { script });
+  assert.match(through.stdout, /\nSource: unverified\. /);
+  assert.equal(run(['vendor', '--dest', path.join(directory, 'again')], { script }).status, 2);
+  await assert.rejects(fs.access(path.join(directory, 'again')));
 });
 
 test('diff reports changed, added, and removed tokens between two directories', async (t) => {
@@ -412,18 +607,71 @@ test('diff reports changed, added, and removed tokens between two directories', 
   assert.equal(run(['diff', tokenDirectory]).status, 2);
 });
 
-test('verify accepts the bundled files and rejects a changed copy', async (t) => {
+test('verify accepts the bundled files and an exact copy, and names each file that differs', async (t) => {
   const verified = run(['verify']);
   assert.equal(verified.status, 0, verified.stderr);
   assert.equal(verified.stdout.trim(), `132 token files match androidx/androidx@${PINNED.revision}.`);
+  assert.deepEqual(JSON.parse(run(['verify', '--json']).stdout), {
+    matches: true,
+    complete: true,
+    files: PINNED.files,
+    differing: [],
+    tree: PINNED.tree,
+    expected: PINNED.tree,
+    revision: PINNED.revision,
+  });
   const directory = await temporary(t);
-  const changed = path.join(directory, 'changed');
-  await fs.cp(tokenDirectory, changed, { recursive: true });
-  await fs.appendFile(path.join(changed, 'StateLayerTokens.kt'), '\n');
-  const rejected = run(['verify', '--tokens', changed]);
+  const partial = path.join(directory, 'partial');
+  await fs.mkdir(partial);
+  for (const name of ['DividerTokens.kt', 'StateLayerTokens.kt'])
+    await fs.copyFile(path.join(tokenDirectory, name), path.join(partial, name));
+  const copy = run(['verify', '--tokens', partial]);
+  assert.equal(copy.status, 0, copy.stderr);
+  assert.equal(
+    copy.stdout.trim(),
+    `2 token files match androidx/androidx@${PINNED.revision}. This is a partial copy: the source has 132.`,
+  );
+  const report = JSON.parse(run(['verify', '--tokens', partial, '--json']).stdout);
+  assert.deepEqual([report.matches, report.complete, report.files], [true, false, 2]);
+  // A changed file and a file Google never published both differ from the source.
+  await fs.appendFile(path.join(partial, 'StateLayerTokens.kt'), '\n');
+  await fs.writeFile(
+    path.join(partial, 'InventedTokens.kt'),
+    'internal object InventedTokens {\n    val Size = 1.0.dp\n}\n',
+  );
+  const rejected = run(['verify', '--tokens', partial]);
   assert.equal(rejected.status, 1);
-  assert.match(rejected.stdout, new RegExp(`expected ${PINNED.tree}`));
-  assert.equal(JSON.parse(run(['verify', '--json']).stdout).matches, true);
+  assert.equal(
+    rejected.stdout.trim(),
+    `Token files in ${partial} differ from the recorded source: InventedTokens.kt, StateLayerTokens.kt.`,
+  );
+  const differing = JSON.parse(run(['verify', '--tokens', partial, '--json']).stdout);
+  assert.deepEqual([differing.matches, differing.complete], [false, false]);
+  assert.deepEqual(differing.differing, ['InventedTokens.kt', 'StateLayerTokens.kt']);
+  // A bundle that gained a file, or a folder, no longer matches its recorded tree.
+  const installed = path.join(directory, 'installed');
+  await fs.cp(skill, installed, { recursive: true });
+  const script = path.join(installed, 'scripts/m3.mjs');
+  await fs.writeFile(path.join(installed, 'tokens/androidx/notes.txt'), 'stray\n');
+  const stray = run(['verify'], { script });
+  assert.equal(stray.status, 1);
+  assert.match(
+    stray.stdout,
+    new RegExp(
+      `^The bundled token files differ from the recorded source: tree [0-9a-f]{40}, expected tree ${PINNED.tree}\\.\\n$`,
+    ),
+  );
+  assert.doesNotMatch(stray.stdout, new RegExp(`tree ${PINNED.tree}, expected`));
+  await fs.rm(path.join(installed, 'tokens/androidx/notes.txt'));
+  assert.equal(run(['verify'], { script }).status, 0);
+  await fs.mkdir(path.join(installed, 'tokens/androidx/nested'));
+  const nested = run(['verify'], { script });
+  assert.equal(nested.status, 1);
+  assert.equal(
+    nested.stdout,
+    `The bundled token files differ from the recorded source: the directory holds more than files, expected tree ${PINNED.tree}.\n`,
+  );
+  assert.equal(JSON.parse(run(['verify', '--json'], { script }).stdout).tree, null);
 });
 
 test('an invalid request exits 2 and a help request exits 0', () => {
@@ -684,13 +932,30 @@ test('parsed bundle metadata, catalog, and pinned license bytes agree', async ()
   assert.ok(packageJSON.pi.skills.includes('./skills/material-design-spec'));
 });
 
-test('values quoted in the skill documents match the bundled tokens', async () => {
+test('Git is told not to convert the line endings of files pinned by their bytes', async () => {
+  const attributes = (await fs.readFile(path.join(root, '.gitattributes'), 'utf8')).split('\n');
+  for (const folder of ['tokens', 'licenses'])
+    assert.ok(attributes.includes(`skills/material-design-spec/${folder}/** -text`), folder);
+});
+
+// The marks the helper prints after a token, rebuilt here from the token itself.
+function marks(token) {
+  const notes = [];
+  if (token.heldBack) notes.push('held back: check m3.material.io');
+  if (token.notGenerated) notes.push('not from generated tokens');
+  if (token.version !== PINNED.version) notes.push(`file version ${token.version}`);
+  return notes.join('; ');
+}
+
+test('values quoted in the skill documents match the bundled tokens, and so do their marks', async () => {
   let quoted = 0;
   for (const file of await markdownFiles()) {
     const content = await fs.readFile(file, 'utf8');
-    for (const [, id, value] of content.matchAll(/^\s*(\w+Tokens\.\w+) = (.+?)(?: {2}\[[^\]]+\])?$/gm)) {
+    for (const [, id, value, noted] of content.matchAll(/^\s*(\w+Tokens\.\w+) = (.+?)(?: {2}\[([^\]]+)\])?$/gm)) {
       quoted += 1;
-      assert.equal(byId.get(id)?.text, value, `${path.relative(skill, file)} quotes ${id}`);
+      const token = byId.get(id);
+      assert.equal(token?.text, value, `${path.relative(skill, file)} quotes ${id}`);
+      assert.equal(noted ?? '', marks(token), `${path.relative(skill, file)} marks ${id}`);
     }
     for (const [, id] of content.matchAll(/`(\w+Tokens\.\w+)`/g))
       assert.ok(byId.has(id), `${path.relative(skill, file)} names ${id}, which is not a bundled token`);
@@ -717,7 +982,7 @@ function checkShownObjects(content, file) {
       if (!row) break;
       const token = byId.get(`${header[1]}.${row[1]}`);
       assert.equal(token?.text, row[2], `${file} shows ${header[1]}.${row[1]}`);
-      assert.equal(Boolean(row[3]?.includes('held back')), token.heldBack, `${file} marks ${header[1]}.${row[1]}`);
+      assert.equal(row[3] ?? '', marks(token), `${file} marks ${header[1]}.${row[1]}`);
       checked += 1;
     }
   }

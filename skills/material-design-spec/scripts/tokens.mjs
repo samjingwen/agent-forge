@@ -428,14 +428,19 @@ export function closure(index, names) {
   return [...needed].sort();
 }
 
-/** The Git tree id of a flat directory of regular files, as Git itself computes it. */
+/**
+ * The Git tree id of a flat directory of regular files, as Git itself computes it.
+ * It is null when the directory holds anything else, which no flat directory can match.
+ */
 export async function gitTreeId(directory) {
   const sha1 = (...parts) => {
     const hash = createHash('sha1');
     for (const part of parts) hash.update(part);
     return hash.digest();
   };
-  const names = (await fs.readdir(directory)).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  const listed = await fs.readdir(directory, { withFileTypes: true });
+  if (listed.some((entry) => !entry.isFile())) return null;
+  const names = listed.map((entry) => entry.name).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
   const entries = [];
   for (const name of names) {
     const bytes = await fs.readFile(path.join(directory, name));

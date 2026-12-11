@@ -10,6 +10,7 @@ Keep that linter, its license, and its invalid fixture byte-identical to their r
 Plainspoken's maintained JavaScript tests remain covered by ESLint and Prettier, while real Python subprocesses verify the pinned helper's behavior.
 Material Design Spec adds 132 upstream-pinned Kotlin token files as data, not maintained project Kotlin.
 Keep them byte-identical to their recorded upstream revision; a test recomputes the Git tree id of their directory.
+The root `.gitattributes` unsets Git's `text` attribute on every file pinned by its bytes, so no checkout converts its line endings.
 Its three JavaScript helper modules and its tests are maintained source and remain covered by ESLint and Prettier.
 
 Private repository development requires Node 22.13 or later, approved for the supported ESLint 10 toolchain.
@@ -31,7 +32,7 @@ An upstream-pinned Python helper is not maintained project Python merely because
 | `npm run quality` | Both lint and formatting checks, with failure propagated. |
 | `npm run format` | Separate formatting fix for those same extensions; review its diff. |
 | `npm run test:quality` | Behavioral tests that invoke the actual npm scripts and tools. |
-| `npm test` | Quality and packaging consumers plus both skills' behavior and relocation tests. |
+| `npm test` | Quality and packaging consumers plus every skill's behavior and relocation tests. |
 
 Prettier owns layout: two-space indentation, single quotes, semicolons, LF endings, and a 120-column print width.
 ESLint owns correctness and focused design checks rather than competing whitespace rules.

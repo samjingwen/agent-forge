@@ -21,13 +21,22 @@ Options: --tokens <directory> (default: the bundled files), --json, --limit <n> 
 
 Names accept any spelling: OutlinedTextFieldTokens, outlined-text-field, "outlined text field".
 A value marked "held back" is one Google has not updated in these files: check m3.material.io.
-Exit: 0 found or equal, 1 nothing found or a difference, 2 invalid request.
+A Source line that says "unverified" means the files are not the recorded ones: do not use the value.
+Exit: 0 found or equal, 1 nothing found or a difference, 2 invalid request or a refused write.
 `;
 
 const skillRoot = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
+const bundled = path.join(skillRoot, 'tokens/androidx');
 
 async function manifest() {
   return JSON.parse(await fs.readFile(path.join(skillRoot, 'manifest.json'), 'utf8'));
+}
+
+async function readIfPresent(file) {
+  return fs.readFile(file).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
 }
 
 function flags(token, mainVersion) {
@@ -38,15 +47,66 @@ function flags(token, mainVersion) {
   return notes.length === 0 ? '' : `  [${notes.join('; ')}]`;
 }
 
-function sourceLine(details) {
-  const { repository, revision, version } = details.tokens;
-  return `Source: ${repository}@${revision.slice(0, 7)}, token version ${version}`;
+function pin(details) {
+  return `${details.tokens.repository}@${details.tokens.revision.slice(0, 7)}`;
+}
+
+// Finds the token files of a directory that are not, byte for byte, files of the recorded revision.
+// The bundled directory is proven by its Git tree id. Any other directory counts only as a copy
+// of the bundled files, whole or partial. Every statement about a source rests on this check.
+async function checkSource(index, details) {
+  const tree = await gitTreeId(bundled);
+  const differing = [];
+  for (const file of index.files) {
+    const copy = await fs.readFile(path.join(index.directory, file));
+    const original = await readIfPresent(path.join(bundled, file));
+    if (!original?.equals(copy)) differing.push(file);
+  }
+  return { matches: tree === details.tokens.gitTree && differing.length === 0, tree, differing };
+}
+
+function sourceLine(index, details, check) {
+  if (check.matches) return `Source: ${pin(details)}, token version ${details.tokens.version}`;
+  return `Source: unverified. The files in ${index.directory} do not match ${pin(details)}.`;
 }
 
 // Where the token files came from. The tree id is that of the complete upstream directory.
 function upstream(details) {
   const { repository, path: directory, revision, version, gitTree } = details.tokens;
   return { repository, path: directory, revision, version, upstreamGitTree: gitTree };
+}
+
+// A file that names its source is written only from files that match that source.
+function assertVerified(index, details, check, action) {
+  if (check.matches) return;
+  throw new Error(`refusing to ${action} unverified files: ${index.directory} does not match ${pin(details)}`);
+}
+
+// The real path of the nearest ancestor that exists, with every link followed.
+async function existingAncestor(target) {
+  let at = target;
+  for (;;) {
+    try {
+      return await fs.realpath(at);
+    } catch (error) {
+      if (error.code !== 'ENOENT' || path.dirname(at) === at) throw error;
+      at = path.dirname(at);
+    }
+  }
+}
+
+// Directories are compared by identity, so a link into the skill, or the skill's path written
+// in another case, is still recognized.
+async function assertOutsideSkill(target) {
+  const root = await fs.stat(skillRoot, { bigint: true });
+  let at = await existingAncestor(target);
+  for (;;) {
+    const here = await fs.stat(at, { bigint: true });
+    if (here.dev === root.dev && here.ino === root.ino)
+      throw new Error(`refusing to write inside the skill: ${target}`);
+    if (path.dirname(at) === at) return;
+    at = path.dirname(at);
+  }
 }
 
 function print(lines) {
@@ -62,15 +122,17 @@ async function find(index, words, options) {
   const limit = Number(options.limit ?? 40);
   if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('invalid --limit');
   const details = await manifest();
+  const check = await checkSource(index, details);
   const matches = findTokens(allTokens(index), words.join(' ').split(/[\s.-]+/));
   const shown = matches.slice(0, limit);
-  if (options.json) printJSON({ matches: matches.length, tokens: shown });
+  if (options.json)
+    printJSON({ matches: matches.length, tokens: shown, source: check.matches ? upstream(details) : null });
   else {
     const lines = shown.map((token) => `${token.id} = ${token.text}${flags(token, details.tokens.version)}`);
     if (matches.length > shown.length)
       lines.push(`... ${matches.length - shown.length} more; add words or raise --limit`);
     if (matches.length === 0) lines.push('No token matches every word. Try fewer words, or run: m3.mjs list');
-    else lines.push(sourceLine(details));
+    else lines.push(sourceLine(index, details, check));
     print(lines);
   }
   return matches.length === 0 ? 1 : 0;
@@ -87,7 +149,6 @@ async function show(index, name, options) {
     ]);
     return 1;
   }
-  const details = await manifest();
   const tokens = allTokens(index).filter((token) => token.object === object.name);
   const wanted = propertyName
     ? tokens.filter((token) => token.property.toLowerCase() === propertyName.toLowerCase())
@@ -96,11 +157,17 @@ async function show(index, name, options) {
     print([`${object.name} has no token named ${propertyName}.`]);
     return 1;
   }
-  if (options.json) printJSON({ object: object.name, file: object.file, version: object.version, tokens: wanted });
-  else {
+  const details = await manifest();
+  const check = await checkSource(index, details);
+  if (options.json) {
+    const source = check.matches ? upstream(details) : null;
+    printJSON({ object: object.name, file: object.file, version: object.version, tokens: wanted, source });
+  } else {
+    // Each row carries its own marks, so a row quoted without its heading still says what it needs.
     const lines = [`${object.name}  (${object.file}, version ${object.version})`];
-    for (const token of wanted) lines.push(`  ${token.property} = ${token.text}${flags(token, object.version)}`);
-    lines.push(sourceLine(details));
+    for (const token of wanted)
+      lines.push(`  ${token.property} = ${token.text}${flags(token, details.tokens.version)}`);
+    lines.push(sourceLine(index, details, check));
     print(lines);
   }
   return 0;
@@ -131,7 +198,10 @@ function selected(index, text) {
 
 async function exportTokens(index, options) {
   const names = selected(index, options.objects);
+  const out = options.out ? path.resolve(options.out) : null;
+  if (out) await assertOutsideSkill(out);
   const details = await manifest();
+  assertVerified(index, details, await checkSource(index, details), 'export');
   const objects = {};
   for (const token of allTokens(index)) {
     if (!names.includes(token.object)) continue;
@@ -142,43 +212,80 @@ async function exportTokens(index, options) {
     objects[token.object].tokens[token.property] = entry;
   }
   const body = `${JSON.stringify({ source: upstream(details), objects }, null, 2)}\n`;
-  if (options.out) await fs.writeFile(path.resolve(options.out), body, { flag: 'wx' });
+  if (out) await fs.writeFile(out, body, { flag: 'wx' });
   else process.stdout.write(body);
   return 0;
 }
 
-async function copyUnchanged(source, target) {
-  const bytes = await fs.readFile(source);
-  const existing = await fs.readFile(target).catch((error) => {
-    if (error.code === 'ENOENT') return null;
+// Decides one copy without writing it. The bytes are null when the target already holds them.
+async function planCopy(bytes, target) {
+  const existing = await readIfPresent(target);
+  if (existing && !bytes?.equals(existing))
+    throw new Error(
+      `refusing to vendor: ${target} is not the recorded source's file; remove it or choose another directory`,
+    );
+  return { target, bytes: existing ? null : bytes };
+}
+
+function parseRecord(bytes) {
+  try {
+    return JSON.parse(bytes.toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+// The record may be replaced only when this helper wrote it, for the same upstream directory.
+async function planRecord(target, record, details) {
+  const bytes = Buffer.from(`${JSON.stringify(record, null, 2)}\n`);
+  const existing = await readIfPresent(target);
+  if (!existing) return { target, bytes };
+  const old = parseRecord(existing);
+  const own =
+    old?.repository === details.tokens.repository && old?.path === details.tokens.path && Array.isArray(old?.files);
+  if (!own) throw new Error(`refusing to replace a file this helper did not write: ${target}`);
+  return { target, bytes: existing.equals(bytes) ? null : bytes };
+}
+
+async function tokenFilesIn(directory) {
+  const names = await fs.readdir(directory).catch((error) => {
+    if (error.code === 'ENOENT') return [];
     throw error;
   });
-  if (existing && !existing.equals(bytes)) throw new Error(`refusing to replace a different file: ${target}`);
-  if (!existing) await fs.writeFile(target, bytes, { flag: 'wx' });
-  return existing === null;
+  return names.filter((name) => name.endsWith('.kt'));
 }
 
 async function vendor(index, options) {
   if (!options.dest) throw new Error('vendor needs --dest');
   const destination = path.resolve(options.dest);
-  if (destination === skillRoot || destination.startsWith(`${skillRoot}${path.sep}`))
-    throw new Error('the destination cannot be inside the skill');
+  await assertOutsideSkill(destination);
+  const details = await manifest();
+  const check = await checkSource(index, details);
+  assertVerified(index, details, check, 'vendor');
   const names = closure(index, selected(index, options.objects));
-  const files = [...new Set(names.map((name) => index.objects.get(name).file))].sort();
+  const wanted = names.map((name) => index.objects.get(name).file);
+  // The record describes every token file in the destination, so each one must be a source file.
+  const files = [...new Set([...(await tokenFilesIn(destination)), ...wanted])].sort();
+  // Every check comes before the first write, so a refusal leaves the destination as it was.
+  const copies = [];
+  for (const file of files)
+    copies.push(await planCopy(await readIfPresent(path.join(bundled, file)), path.join(destination, file)));
+  const license = await fs.readFile(path.join(skillRoot, 'licenses/androidx-LICENSE.txt'));
+  copies.push(await planCopy(license, path.join(destination, 'LICENSE.txt')));
+  // A partial copy does not hash to the upstream tree id, so the record says whether it is complete.
+  const record = { ...upstream(details), complete: files.length === details.tokens.files, files };
+  const recorded = await planRecord(path.join(destination, 'SOURCE.json'), record, details);
   await fs.mkdir(destination, { recursive: true });
   let written = 0;
-  for (const file of files) {
-    if (await copyUnchanged(path.join(index.directory, file), path.join(destination, file))) written += 1;
+  for (const copy of copies) {
+    if (!copy.bytes) continue;
+    await fs.writeFile(copy.target, copy.bytes, { flag: 'wx' });
+    written += 1;
   }
-  const license = path.join(skillRoot, 'licenses/androidx-LICENSE.txt');
-  if (await copyUnchanged(license, path.join(destination, 'LICENSE.txt'))) written += 1;
-  const details = await manifest();
-  // A partial copy does not hash to the upstream tree id, so the record says whether it is complete.
-  const record = { ...upstream(details), complete: files.length === index.files.length, files };
-  await fs.writeFile(path.join(destination, 'SOURCE.json'), `${JSON.stringify(record, null, 2)}\n`);
+  if (recorded.bytes) await fs.writeFile(recorded.target, recorded.bytes);
   print([
-    `Copied ${files.length} token files and their license to ${destination} (${written} new).`,
-    sourceLine(details),
+    `${destination} holds ${files.length} of ${details.tokens.files} token files and their license (${written} written).`,
+    sourceLine(index, details, check),
   ]);
   return 0;
 }
@@ -208,22 +315,33 @@ async function diff(directories, options) {
   return total === 0 ? 0 : 1;
 }
 
+function verdict(index, details, check) {
+  const { repository, revision, gitTree, files } = details.tokens;
+  if (check.tree !== gitTree) {
+    const found = check.tree ? `tree ${check.tree}` : 'the directory holds more than files';
+    return `The bundled token files differ from the recorded source: ${found}, expected tree ${gitTree}.`;
+  }
+  if (check.differing.length > 0)
+    return `Token files in ${index.directory} differ from the recorded source: ${check.differing.join(', ')}.`;
+  const matching = `${index.files.length} token files match ${repository}@${revision}.`;
+  return index.files.length === files ? matching : `${matching} This is a partial copy: the source has ${files}.`;
+}
+
 async function verify(index, options) {
   const details = await manifest();
-  const tree = await gitTreeId(index.directory);
-  const matches = tree === details.tokens.gitTree && index.files.length === details.tokens.files;
+  const check = await checkSource(index, details);
   const report = {
-    matches,
-    tree,
-    expected: details.tokens.gitTree,
+    matches: check.matches,
+    complete: check.matches && index.files.length === details.tokens.files,
     files: index.files.length,
+    differing: check.differing,
+    tree: check.tree,
+    expected: details.tokens.gitTree,
     revision: details.tokens.revision,
   };
   if (options.json) printJSON(report);
-  else if (matches)
-    print([`${index.files.length} token files match ${details.tokens.repository}@${details.tokens.revision}.`]);
-  else print([`Token files differ from the recorded source: tree ${tree}, expected ${details.tokens.gitTree}.`]);
-  return matches ? 0 : 1;
+  else print([verdict(index, details, check)]);
+  return check.matches ? 0 : 1;
 }
 
 export async function main(args) {
@@ -251,7 +369,7 @@ export async function main(args) {
     return 0;
   }
   if (command === 'diff') return diff(rest, values);
-  const index = await loadTokens(path.resolve(values.tokens ?? path.join(skillRoot, 'tokens/androidx')));
+  const index = await loadTokens(path.resolve(values.tokens ?? bundled));
   const commands = {
     find: () => find(index, rest, values),
     show: () => show(index, rest.join(''), values),

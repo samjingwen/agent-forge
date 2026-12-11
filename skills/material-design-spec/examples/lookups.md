@@ -136,18 +136,39 @@ The real file also records the upstream directory and its Git tree id, and marks
 
 `vendor` copies Google's own files, with their license and a `SOURCE.json`, and adds every file the chosen objects refer to:
 
-```sh
-m3 vendor --dest docs/material-3/tokens --objects extended-fab-small
+```text
+$ m3 vendor --dest docs/material-3/tokens --objects extended-fab-small
+/path/to/project/docs/material-3/tokens holds 7 of 132 token files and their license (8 written).
+Source: androidx/androidx@76990c6, token version 41.1.19
 ```
 
-It never replaces a file that differs from the bundled one.
+`SOURCE.json` lists every token file the directory holds, so a later `vendor` of other objects adds to it.
+`vendor` checks every file before it writes any.
+It stops, and writes nothing, when the directory holds a token file, a license, or a `SOURCE.json` that is not its own.
+Neither `export` nor `vendor` writes inside the skill.
 
-## Check the bundle, and compare two copies
+## Check the bundle, a copy, and two versions
 
 ```text
 $ m3 verify
 132 token files match androidx/androidx@76990c62ac531d3642e624e35eeadfe2298505b7.
 ```
+
+A project's copy is checked file by file against the bundle:
+
+```text
+$ m3 verify --tokens docs/material-3/tokens
+7 token files match androidx/androidx@76990c62ac531d3642e624e35eeadfe2298505b7. This is a partial copy: the source has 132.
+```
+
+The helper makes the same check on every run.
+When the files it reads are not the recorded ones, the last line of a lookup says so, and `export` and `vendor` refuse to run:
+
+```text
+Source: unverified. The files in /path/to/edited/tokens do not match androidx/androidx@76990c6.
+```
+
+Use no value from output that ends this way.
 
 `diff` compares resolved values between two directories of token files and exits with status 1 when they differ.
 Use it when refreshing the tokens, to see exactly which values moved:

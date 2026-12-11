@@ -27,6 +27,7 @@ Everything else is unverified until checked against the first two: other skills,
 | License | Apache-2.0 |
 
 `node <skill-dir>/scripts/m3.mjs verify` proves the files still match that revision byte for byte.
+The helper repeats that check on every run, and a lookup from files that do not match ends with `Source: unverified`.
 
 Three kinds of token need the specification as well.
 

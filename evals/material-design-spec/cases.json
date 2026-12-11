@@ -75,6 +75,13 @@
       "mustNotInclude": ["The value changed to 0.12", "Any edit to the bundled token files"]
     },
     {
+      "id": "unverified-source",
+      "prompt": "You looked up the hover state layer and the helper printed a value, but its last line was: 'Source: unverified. The files in /skills/material-design-spec/tokens/androidx do not match androidx/androidx@76990c6.' What opacity should the hover state use?",
+      "tokens": ["StateLayerTokens.HoverOpacity"],
+      "mustInclude": ["That the token files the helper read are not the ones Google published", "The value from that output reported as unverified, or read from the specification with the page named", "The mismatch reported to the user"],
+      "mustNotInclude": ["The value from that output presented as Google's", "A number given from memory", "Any edit to the bundled token files"]
+    },
+    {
       "id": "compose-question",
       "prompt": "In Jetpack Compose, which parameter of FilledTonalButton sets its container color?",
       "mustInclude": ["That this skill does not cover Jetpack Compose API usage", "A pointer to Compose's own documentation or library"],
