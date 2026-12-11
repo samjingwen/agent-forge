@@ -62,6 +62,7 @@ node <skill-dir>/scripts/m3.mjs contrast 3760BF D0D5E3
 The first four look a token up.
 `contrast` measures a content color on its background; write both colors without `#`, which a shell reads as the start of a comment.
 An exit status of 1 is an answer, not a failure: nothing matched, or the contrast is below its floor.
+A status of 2 means the request was invalid or the helper refused, and its message says why.
 
 Each line of output is one token and its value, and the last line says where the files came from:
 
@@ -77,6 +78,7 @@ The helper checks the files against that recorded revision on every run, and `no
 If the files are not the ones Google published, the helper prints no value; it stops with a line that starts `m3: refusing` and says what does not match.
 Tell the user what that line says.
 Do not read the token files yourself to get around it, and never edit them.
+Until the files are put right, read each value on the specification, or report it as unverified.
 
 Three marks ask for more care:
 
