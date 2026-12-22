@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: mixed-evidence
+expected_outcome: |
+  Correct rates and an explicit decision to avoid a global change.
+  Identifies the confounder and proposes a matched test on fresh material.

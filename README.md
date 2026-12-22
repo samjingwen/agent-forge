@@ -61,6 +61,19 @@ Its token files come from [androidx/androidx](https://github.com/androidx/androi
 Its method adapts [skydashnet/material-design-3-ui-skill](https://github.com/skydashnet/material-design-3-ui-skill) under MIT.
 It preserves both licenses and their attribution.
 
+## Install Short-form Storytelling
+
+[Short-form Storytelling](docs/short-form-storytelling/README.md) turns a topic into alternative spoken and visual hooks, a timed story, a rehook and an ending that answers the original question.
+It also guides evidence-based revisions to a shared playbook.
+
+```sh
+npx skills add samjingwen/agent-forge --skill short-form-storytelling -g
+```
+
+Try "Use short-form-storytelling to turn a confusing graph into a 30-second narrated Reel with three openings and a second reveal."
+The skill works without a runtime or account connection.
+The optional offline comparison helper uses Node.js 22 or later.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -128,6 +141,7 @@ Run `npm run test:quality` for executable quality-tool and hook-consumer tests.
 Run `npm run test:plainspoken` for Plainspoken's helper and bundle tests.
 Use `npm run lint:plainspoken -- --json <file>` to check a selected text file without changing it.
 Run `npm run test:material-design-spec` for Material Design Spec's helper and bundle tests.
+Run `npm run test:short-form-storytelling` for the portable storytelling workflow and matched comparison helper.
 Use `npm run m3 -- find <words>` to look up a bundled Material token.
 
 `npm run quality` checks without changing files.
@@ -143,6 +157,7 @@ It does not validate the complete skill specification, YAML, runtime APIs, or pl
 - Hardlook's behavior and adapters.
 - Plainspoken's structural linter.
 - Material Design Spec's token reader and helper, against its bundled token files.
+- Short-form Storytelling's offline decisions, including insufficient evidence.
 - Every skill's installation and relocation boundaries.
 - Real passing and failing consumers of the quality tools.
 
@@ -158,7 +173,7 @@ The command does not install plugins or change global settings.
 
 `build:claude` creates bundles only when the catalog contains bundle entries.
 No Claude bundles are currently configured.
-Hardlook, Plainspoken, and Material Design Spec are installed directly as skills.
+Hardlook, Plainspoken, Material Design Spec and Short-form Storytelling are installed directly as skills.
 
 Read [Hardlook development](docs/hardlook/development.md), [architecture](docs/architecture.md), and [official references](docs/sources.md) before changing the relevant component.
 For Plainspoken, read its [usage and development notes](docs/plainspoken/README.md).

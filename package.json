@@ -25,6 +25,7 @@
     "test:plainspoken": "node --test tests/plainspoken/*.test.mjs",
     "lint:plainspoken": "python3 skills/plainspoken/scripts/ste-lint.py",
     "test:material-design-spec": "node --test tests/material-design-spec/*.test.mjs",
+    "test:short-form-storytelling": "node --test tests/short-form-storytelling/*.test.mjs",
     "m3": "node skills/material-design-spec/scripts/m3.mjs",
     "doctor:hardlook": "node skills/hardlook/scripts/hardlook.mjs doctor",
     "build:claude": "node tooling/agent-toolkit.mjs build:claude",
@@ -34,7 +35,8 @@
     "skills": [
       "./skills/hardlook",
       "./skills/plainspoken",
-      "./skills/material-design-spec"
+      "./skills/material-design-spec",
+      "./skills/short-form-storytelling"
     ]
   },
   "devDependencies": {
