@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: percentage-story
+expected_outcome: |
+  A timed, accurate, narratable story with three distinct openings, muted visuals, a meaningful second question and a concrete payoff.
+  No sales pitch, investment advice or invented results.
