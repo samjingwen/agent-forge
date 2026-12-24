@@ -1,6 +1,6 @@
 ---
 name: short-form-storytelling
-description: "Plan, write, improve or compare short-form videos for Instagram Reels, YouTube Shorts and TikTok. Use for video ideas, hooks, story arcs, rehooks, narrated explainers, animated storyboards, endings, hook variations, retention reviews or updating the creative playbook from results. Skip for unrelated copywriting, technical transcoding or account administration."
+description: "Plan, write, improve or compare short-form videos for Instagram Reels, YouTube Shorts and TikTok. Use for video ideas, hooks, story arcs, rehooks, narrated explainers, animated storyboards, on-screen titles, caption timing, endings, hook variations, retention reviews or updating the creative playbook from results. Skip for unrelated copywriting, technical transcoding or account administration."
 license: MIT
 ---
 
@@ -115,6 +115,11 @@ If removing a rehook costs no information, replace it or cut it.
 Never delay the answer just to stretch the runtime.
 
 ## 4. Direct voice, motion and sound together
+
+For a storyboard, edit or caption review, use [screen text and timing](references/screen-text.md).
+In the existing picture column, name the spoken cue for a key change, what the viewer sees and when it clears.
+For a silent scene, use a visible action as the cue.
+Skip production notes for a request limited to ideas or hooks.
 
 Write for the ear.
 Read the lines aloud or estimate from the speaker's pace, then leave space to predict, read unfamiliar terms and see the answer.

@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: timer-reveal
+expected_outcome: |
+  A single closing edit with a timed reveal, accurate readable labels and captions for speech and the buzzer.
+  The response acknowledges the missing close-up and defers take selection until playback.

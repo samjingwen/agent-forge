@@ -30,11 +30,14 @@ An installation copied by a package manager needs its own update.
 ## Try it
 
 - "Write three narrated openings and a 35-second script about a checkout bug. Give the second explanation a visual payoff."
+- "Storyboard the moment the second timer stops. Show when the question clears, where the answer appears and how a viewer on mute follows the change."
 - "Our clip loses people after the first answer. Rewrite just the middle and ending. Keep the technical claim intact."
 - "Use these matched results to review our opening style. What should we keep, retest or retire?"
 
 The [format bank](../../skills/short-form-storytelling/references/formats.md) contains 40 original creative prompts.
 The [examples](../../skills/short-form-storytelling/references/examples.md) show a timed script, a mathematical explanation, a short habit story and a qualified news hook.
+For storyboards and edits, [screen text and timing](../../skills/short-form-storytelling/references/screen-text.md) separates temporary titles and labels from speech captions and describes how to flag missing footage.
+Timing stays provisional until the recording and export can be checked.
 Treat a numerical hook score as an editorial aid.
 No external creator's performance or private data is bundled.
 
