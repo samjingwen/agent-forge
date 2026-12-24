@@ -31,6 +31,7 @@ An installation copied by a package manager needs its own update.
 
 - "Write three narrated openings and a 35-second script about a checkout bug. Give the second explanation a visual payoff."
 - "Storyboard the moment the second timer stops. Show when the question clears, where the answer appears and how a viewer on mute follows the change."
+- "Can a first-time viewer follow this short? Give me a first reading, then locate the earliest confusing cue and suggest one change."
 - "Our clip loses people after the first answer. Rewrite just the middle and ending. Keep the technical claim intact."
 - "Use these matched results to review our opening style. What should we keep, retest or retire?"
 
@@ -38,6 +39,9 @@ The [format bank](../../skills/short-form-storytelling/references/formats.md) co
 The [examples](../../skills/short-form-storytelling/references/examples.md) show a timed script, a mathematical explanation, a short habit story and a qualified news hook.
 For storyboards and edits, [screen text and timing](../../skills/short-form-storytelling/references/screen-text.md) separates temporary titles and labels from speech captions and describes how to flag missing footage.
 Timing stays provisional until the recording and export can be checked.
+The [clarity review](../../skills/short-form-storytelling/references/clarity-review.md) asks a separate reader to explain the lesson before seeing the author's intent.
+It can work from authorized timed text with visual and audio checks explicitly left open.
+The host or a person supplies the independent review context; installing the skill alone does not start a service.
 Treat a numerical hook score as an editorial aid.
 No external creator's performance or private data is bundled.
 

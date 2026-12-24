@@ -1,6 +1,6 @@
 ---
 name: short-form-storytelling
-description: "Plan, write, improve or compare short-form videos for Instagram Reels, YouTube Shorts and TikTok. Use for video ideas, hooks, story arcs, rehooks, narrated explainers, animated storyboards, on-screen titles, caption timing, endings, hook variations, retention reviews or updating the creative playbook from results. Skip for unrelated copywriting, technical transcoding or account administration."
+description: "Plan, write, improve or compare short-form videos for Instagram Reels, YouTube Shorts and TikTok. Use for video ideas, hooks, story arcs, rehooks, narrated explainers, animated storyboards, on-screen titles, caption timing, endings, hook variations, independent clarity reviews, visual overload, retention reviews or updating the creative playbook from results. Skip for unrelated copywriting, technical transcoding or account administration."
 license: MIT
 ---
 
@@ -23,6 +23,9 @@ When a favorite pattern and the facts disagree, change the pattern.
   Preserve approved material outside the requested edit.
 - **Script or storyboard:** Deliver a recordable timed draft using the workflow below.
   See [worked examples](references/examples.md) for the level of detail.
+- **Clarity review:** For a finished cut or a request to check how easy it is to follow, use [independent clarity review](references/clarity-review.md).
+  Give the first reading before suggesting edits.
+  Identify the evidence available and what still needs playback.
 - **Critique:** Identify the earliest likely exit, the unmet promise and the beat to cut or change.
   Show the replacement lines and shots.
   Label editorial guesses separately from measured retention.
@@ -159,6 +162,8 @@ For a complete short, return:
 4. **Post copy.** Supply the title, description, useful attribution and any relevant next action.
    Keep platform-specific disclosure decisions separate from the creative copy.
 5. **Review.** Name uncertainties, rights restrictions, source checks and any material still needing a human check.
+   When an export exists, arrange an [independent clarity review](references/clarity-review.md) of that version before recommending it for handoff.
+   If the check could not run, say so.
    A script, a render, an approved release and a confirmed publication are different states.
 
 Use original wording, visuals and examples.

@@ -47,7 +47,7 @@ test('standalone install includes the linked references, formats, and working ex
   assert.equal(meta.name, name);
   assert.match(meta.description, /rehook/);
   assert.ok(JSON.parse(read(join(root, 'package.json'))).pi.skills.includes(`./skills/${name}`));
-  for (const file of ['examples', 'playbook', 'evidence', 'formats', 'screen-text']) {
+  for (const file of ['examples', 'playbook', 'evidence', 'formats', 'screen-text', 'clarity-review']) {
     assert.ok(instructions.includes(`(references/${file}.md)`));
     assert.ok(read(join(skill, 'references', `${file}.md`)).length > 0);
   }
