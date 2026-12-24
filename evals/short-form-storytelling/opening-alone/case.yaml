@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: opening-alone
+expected_outcome: |
+  Give an unprimed opening-only reading, identify what is missing and avoid inferring the subject, payoff or visuals.

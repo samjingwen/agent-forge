@@ -29,17 +29,21 @@ An installation copied by a package manager needs its own update.
 
 ## Try it
 
-- "Write three narrated openings and a 35-second script about a checkout bug. Give the second explanation a visual payoff."
+- "Write three narrated openings and a script about a checkout bug. Show the problem first, follow the clues and replay the fix."
 - "Storyboard the moment the second timer stops. Show when the question clears, where the answer appears and how a viewer on mute follows the change."
 - "Can a first-time viewer follow this short? Give me a first reading, then locate the earliest confusing cue and suggest one change."
 - "Our clip loses people after the first answer. Rewrite just the middle and ending. Keep the technical claim intact."
 - "Use these matched results to review our opening style. What should we keep, retest or retire?"
 
-The [format bank](../../skills/short-form-storytelling/references/formats.md) contains 40 original creative prompts.
-The [examples](../../skills/short-form-storytelling/references/examples.md) show a timed script, a mathematical explanation, a short habit story and a qualified news hook.
+For a complete short, outline the problem, story, solution, proof and conclusion before scripting.
+The [hook library](../../skills/short-form-storytelling/references/hooks.md) helps you choose what to show first.
+The [format bank](../../skills/short-form-storytelling/references/formats.md) contains 40 ways to structure the whole story.
+The [examples](../../skills/short-form-storytelling/references/examples.md) include a fare puzzle with two connected rehooks and a shorter stopping point.
+Use the time required to show the evidence within the brief and destination limits.
 For storyboards and edits, [screen text and timing](../../skills/short-form-storytelling/references/screen-text.md) separates temporary titles and labels from speech captions and describes how to flag missing footage.
 Timing stays provisional until the recording and export can be checked.
-The [clarity review](../../skills/short-form-storytelling/references/clarity-review.md) asks a separate reader to explain the lesson before seeing the author's intent.
+The [clarity review](../../skills/short-form-storytelling/references/clarity-review.md) captures the first impression of the opening before the reader sees the answer.
+Check the progression and ending separately on the full cut.
 It can work from authorized timed text with visual and audio checks explicitly left open.
 The host or a person supplies the independent review context; installing the skill alone does not start a service.
 Treat a numerical hook score as an editorial aid.

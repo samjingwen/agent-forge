@@ -6,7 +6,8 @@ license: MIT
 
 # Short-form storytelling
 
-Give the viewer a question worth answering, a reason to reconsider their first answer and a payoff they can use.
+Put a problem the viewer can recognize in the opening.
+Let each discovery give them a reason to follow the next step.
 Keep every promise the opening makes.
 
 Read [the playbook](references/playbook.md) first.
@@ -19,12 +20,12 @@ When a favorite pattern and the facts disagree, change the pattern.
 - **Ideas:** Offer distinct questions, a concrete first frame and the eventual answer for each.
   Pick the strongest and say why.
   Use [the format bank](references/formats.md) to vary the storytelling, especially across a batch.
-- **Hooks or variations:** Give alternatives in the requested quantity, with spoken line, first image, on-screen words and a bridge into the body.
+- **Hooks or variations:** Use the [hook library](references/hooks.md) to give alternatives in the requested quantity, with spoken line, first image, on-screen words and a bridge into the body.
   Preserve approved material outside the requested edit.
 - **Script or storyboard:** Deliver a recordable timed draft using the workflow below.
   See [worked examples](references/examples.md) for the level of detail.
-- **Clarity review:** For a finished cut or a request to check how easy it is to follow, use [independent clarity review](references/clarity-review.md).
-  Give the first reading before suggesting edits.
+- **Clarity review:** Use [independent clarity review](references/clarity-review.md) to test the opening in isolation, then the progression and ending.
+  If given only the opening, report that first impression and stop before requesting more.
   Identify the evidence available and what still needs playback.
 - **Critique:** Identify the earliest likely exit, the unmet promise and the beat to cut or change.
   Show the replacement lines and shots.
@@ -40,9 +41,25 @@ Someone asking for three hooks should receive three useful openings without a pr
 
 ## 1. Find the story before writing the hook
 
-State privately: **This viewer expects X. They encounter Y. By the end they can do or explain Z.**
 Choose one audience, one situation and one takeaway.
 Infer reasonable defaults from context; ask only about gaps that materially change the story, accuracy, rights or destination.
+
+Before scripting or rendering a complete short, write a brief outline in plain language:
+
+| Part | What the viewer should be able to explain |
+| --- | --- |
+| Problem | Who wants what, what gets in the way, and why does the outcome matter? A puzzle or a consequential choice counts. |
+| Story | What did they try or expect? What happened that made them change course? |
+| Solution | What explains the result or changes it? Show the decisive step. |
+| Proof | What can we replay, measure, calculate or compare to check it? |
+| Conclusion | What answer or useful action can the viewer take away? |
+
+Give the outline a closing line the viewer could use in a new situation.
+For a teaching story, say or show that rule in the ending as well as giving the specific result.
+These are checks for the writer.
+Combine them in a single shot when that reads better and leave the headings off screen.
+For an open question or personal experience, show what the evidence establishes, what remains unknown and the next test.
+Fix a missing link in the outline before adding effects or compressing the narration.
 
 - Find a decision, discrepancy, mistake, surprising result, obstacle or visible change.
   A topic such as "probability" needs a question such as "Which would you choose: one coin flip or four chances to roll a six?"
@@ -62,9 +79,11 @@ Infer reasonable defaults from context; ask only about gaps that materially chan
 
 ## 2. Design the first seconds in three layers
 
-Draft three genuinely different openings by default: a choice, an unexpected consequence and a demonstration.
-Try more when useful.
-Give each a distinct first image and a reason to keep watching.
+A hook makes the viewer care how something turns out.
+Read the [hook library](references/hooks.md) and draft three genuinely different openings by default.
+For example, try a choice, an unexpected consequence and a demonstration.
+Give each a distinct first image and a specific unanswered question.
+Show the problem before naming the technique that solves it.
 
 1. **Visual:** Put the test, object or surprising result in frame immediately.
    Show what changes, where to look and what a muted viewer can infer.
@@ -73,15 +92,24 @@ Give each a distinct first image and a reason to keep watching.
 3. **On screen:** Add a short label, number, question or contrast that clarifies the picture.
    Captions still carry the full spoken meaning.
 
-For each candidate check relevance to the viewer, specificity, visual clarity on mute, curiosity and whether the ending actually answers it.
+Cover the rest of the script.
+Can a newcomer tell what is happening, why it matters and what they want to find out from the opening alone?
+If understanding depends on the title, post copy or a later explanation, bring the missing clue forward.
+Check relevance to the viewer, specificity, visual clarity on mute, curiosity and whether the ending actually answers it.
 When ranking is useful, score each criterion 0 (missing), 1 (partial) or 2 (clear), with a concrete reason for the choice.
 Reject misleading claims regardless of total.
 This editorial score cannot predict views.
 
-## 3. Build the middle around a rehook
+## 3. Connect discoveries with rehooks
 
 A rehook is a new reason to pay attention **after** the first question has earned a partial answer.
-Let the first explanation make a prediction, then reveal the detail that changes it.
+At each turn write: **What did we learn? What does that make us wonder? What will we show to answer it?**
+For a longer explanation, repeat this sequence as often as the story needs.
+Let a failed attempt, a surprising consequence or a visible test raise the next question without always saying it aloud.
+Keep the question tied to the same problem and give each one an answer.
+Cut empty teasers, arbitrary countdowns and extra mysteries that postpone an available answer.
+See the [worked examples](references/examples.md) for a story with two connected rehooks.
+
 For a story with a genuine reversal, build a four-step loop:
 
 1. **Stakes.** Who wants what, what could go wrong, and why does the choice matter now?
@@ -100,22 +128,11 @@ The next question is "Which version finishes first on a slow phone?"
 Show the measured end-to-end time or explicitly label the example as a simulation.
 Leave out a reversal when the evidence supports a straight explanation.
 
-Choose timing by the story; the following 45-second pattern is a starting point.
-
-| Time | Beat | Job |
-| --- | --- | --- |
-| 0-3s | Hook | Show the outcome or invite a prediction. |
-| 3-9s | Story and stakes | Put a specific person, object or decision in a situation. |
-| 9-17s | First explanation | Give a useful answer or demonstrate the obvious fix. |
-| 17-22s | Rehook | Introduce a hidden cost, missing case, counterexample or new constraint. |
-| 22-35s | Second explanation | Work through the consequence in the same example. |
-| 35-42s | Payoff | Resolve the opening question and show evidence on screen. |
-| 42-45s | Ending | Leave a transferable rule, a fresh challenge or a return to the opening image. |
-
-For a ten-second clip, compress this to question, demonstration and answer.
-For a longer story, add another turn only when it changes the viewer's understanding.
-If removing a rehook costs no information, replace it or cut it.
-Never delay the answer just to stretch the runtime.
+Let the demonstration, thinking time and readable delivery determine the duration within the user's and platform's limits.
+A short question, demonstration and answer may be complete without a separate rehook.
+Give a longer story room for several discoveries and the final test.
+If a hard limit is tight, narrow the promise or drop a side example before cutting a necessary explanation or pause.
+Stop when the viewer can explain the result and use it.
 
 ## 4. Direct voice, motion and sound together
 
@@ -154,14 +171,14 @@ Keep names, units and mathematical symbols correct in the captions even when spe
 
 For a complete short, return:
 
-1. **Premise and selected hook.** Give the target viewer, payoff and brief rationale.
+1. **Story and selected hook.** Give the intended viewer, short outline and why the opening leads to this ending.
 2. **Timed script.** Use `Time | Spoken words | Picture and on-screen text | Sound or pause`.
-   Put actual lines in the script, including the rehook, second explanation and ending.
+   Put actual lines in the script and mark where each new question arises and gets answered.
    Clearly mark estimated timing.
 3. **Alternatives.** Give the other openings and where each rejoins the shared story.
 4. **Post copy.** Supply the title, description, useful attribution and any relevant next action.
    Keep platform-specific disclosure decisions separate from the creative copy.
-5. **Review.** Name uncertainties, rights restrictions, source checks and any material still needing a human check.
+5. **Review.** Report the opening, progression and ending separately, with uncertainties, rights restrictions, source checks and any material still needing a human check.
    When an export exists, arrange an [independent clarity review](references/clarity-review.md) of that version before recommending it for handoff.
    If the check could not run, say so.
    A script, a render, an approved release and a confirmed publication are different states.

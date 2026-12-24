@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: connected-discoveries
+expected_outcome: |
+  Show the deadline and choice early, lead the viewer through warm-up and parallel work, then verify a feasible whole-page split.
