@@ -63,7 +63,7 @@ It preserves both licenses and their attribution.
 
 ## Install Short-form Storytelling
 
-[Short-form Storytelling](docs/short-form-storytelling/README.md) turns a topic into alternative spoken and visual hooks, a timed story, a rehook and an ending that answers the original question.
+[Short-form Storytelling](docs/short-form-storytelling/README.md) turns a concrete problem into alternative hooks, connected discoveries and an ending the viewer can check.
 It also guides evidence-based revisions to a shared playbook.
 
 ```sh

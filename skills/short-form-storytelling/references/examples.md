@@ -3,6 +3,29 @@
 Timings are estimates.
 Use these as demonstrations of structure, then write fresh material for the brief.
 
+## Follow one problem through two rehooks
+
+**Problem:** A rider has three buses to catch and wants the cheaper fare.
+**Story:** The day pass looks cheaper until a free transfer changes the count.
+**Solution:** Count paid fares and check when the transfer expires.
+**Proof:** Reprice the same trip on both sides of the cutoff.
+**Conclusion:** Check the connection time before buying a pass.
+
+| Time | Spoken words | Picture and on-screen text | Sound or pause |
+| --- | --- | --- | --- |
+| 0-8s | Three buses today. Three dollars a ride, or eight for the day. Which would you buy? | Show three tickets beside a pass. Label the fares as an example. | Give time to pick. |
+| 8-13s | Three times three is nine. The pass looks a dollar cheaper. | Total the tickets. | Hold the comparison. |
+| 13-21s | But do we actually pay three times? The next bus is free within an hour of paying. | Turn over the first ticket to reveal the transfer rule. | Pause on the rule. |
+| 21-30s | Pay at eight. Change buses at eight fifty. Ride home at five in the afternoon. | Mark the middle ticket free. | One tap per boarding. |
+| 30-34s | Two fares. Six dollars. Keep the two dollars. | Show $6 beside $8. | Hold. |
+| 34-40s | What if the connection runs twenty minutes late? | Move only the second boarding to 9:10. | Pause for a new prediction. |
+| 40-47s | That's seventy minutes. The transfer expired. Now all three rides cost nine dollars in total. | Change just the middle fare to $3, then update the total. | Hold $9 beside $8. |
+| 47-54s | Now the pass wins. Before you buy, check how many rides you'll actually pay for. | Replay the two connection times and the cheaper choice for each. | End on the comparison. |
+
+The first rehook challenges the count of paid rides.
+The second tests the condition the viewer just learned.
+If the brief only asks how a free transfer works, end after the six-dollar result with the rule.
+
 ## One story, three narrated hooks
 
 The viewer is a developer trying to understand a checkout failure.

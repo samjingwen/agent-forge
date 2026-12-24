@@ -47,7 +47,7 @@ test('standalone install includes the linked references, formats, and working ex
   assert.equal(meta.name, name);
   assert.match(meta.description, /rehook/);
   assert.ok(JSON.parse(read(join(root, 'package.json'))).pi.skills.includes(`./skills/${name}`));
-  for (const file of ['examples', 'playbook', 'evidence', 'formats', 'screen-text', 'clarity-review']) {
+  for (const file of ['examples', 'playbook', 'evidence', 'formats', 'hooks', 'screen-text', 'clarity-review']) {
     assert.ok(instructions.includes(`(references/${file}.md)`));
     assert.ok(read(join(skill, 'references', `${file}.md`)).length > 0);
   }
@@ -64,6 +64,29 @@ test('standalone install includes the linked references, formats, and working ex
     result.results.map((v) => v.improvement),
     [5, 4, 3],
   );
+});
+
+test('the standalone hook library connects each first picture to a payoff', (t) => {
+  const skill = install(t);
+  const library = read(join(skill, 'references', 'hooks.md'));
+  const rows = library
+    .split('\n')
+    .filter((line) => /^\| [A-Z]/.test(line))
+    .slice(1);
+  const techniques = new Set();
+  for (const row of rows) {
+    const fields = row
+      .split('|')
+      .slice(1, -1)
+      .map((field) => field.trim());
+    assert.equal(fields.length, 4);
+    assert.ok(fields.every(Boolean), row);
+    techniques.add(fields[0]);
+  }
+  assert.equal(techniques.size, rows.length);
+  for (const technique of ['Anticipation', 'Visual surprise', 'Stitch', 'Prediction', 'Mystery']) {
+    assert.ok(techniques.has(technique), technique);
+  }
 });
 
 test('comparison distinguishes repeated losses, isolated results and mixed direction', (t) => {

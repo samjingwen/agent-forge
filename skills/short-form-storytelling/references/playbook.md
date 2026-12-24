@@ -18,11 +18,15 @@ They have no implied performance history.
 | fair-dispute | A headline hides an important distinction | Pair the verified result with the disagreement; include the response. | Accuracy, clarity and retention through context |
 | next-example | A rule can be applied immediately | Finish with a new case the viewer can solve. | Saves or a permitted practice event |
 | small-action | The viewer faces a recurring obstacle | Change one detail in the situation and show how to try it. | Completion and useful actions |
+| problem-first | The explanation starts with a method or a term. | Show what needs solving before introducing the method. | Can a fresh reader name the problem from the opening alone? |
+| linked-questions | One result raises another useful question. | Demonstrate the answer, then test the new question. | Can the viewer explain how each discovery led to the next? |
 
 ## Reviewed changes
 
 No general performance findings have been adopted yet.
-Replace this sentence with the first reviewed change.
+The two practices added on 2026-12-24 are editorial checks for understanding.
+They carry no timing quota or measured performance claim.
+Record reviewed performance changes below.
 Use one line per decision: `date | pattern ID | scope | prefer, revise or retire | what to do instead | evidence summary and limitation | revisit condition`.
 Keep the applicable instruction and its decision in agreement.
 Remove a retired item from the active recommendations for that scope.
