@@ -20,12 +20,15 @@ They have no implied performance history.
 | small-action | The viewer faces a recurring obstacle | Change one detail in the situation and show how to try it. | Completion and useful actions |
 | problem-first | The explanation starts with a method or a term. | Show what needs solving before introducing the method. | Can a fresh reader name the problem from the opening alone? |
 | linked-questions | One result raises another useful question. | Demonstrate the answer, then test the new question. | Can the viewer explain how each discovery led to the next? |
+| impossible-danger | A safe visual illusion makes a mishap look imminent. | Invite a prediction, reveal the harmless outcome and replay the clue that explains it. | Can a viewer explain both the apparent risk and why it never arose? |
 
 ## Reviewed changes
 
 No general performance findings have been adopted yet.
 The two practices added on 2026-12-24 are editorial checks for understanding.
 They carry no timing quota or measured performance claim.
+On 2026-12-25 we added [impossible danger](hooks.md#impossible-danger) as an optional way to teach a mistaken visual assumption.
+Its value depends on whether the reveal makes that assumption easier to see.
 Record reviewed performance changes below.
 Use one line per decision: `date | pattern ID | scope | prefer, revise or retire | what to do instead | evidence summary and limitation | revisit condition`.
 Keep the applicable instruction and its decision in agreement.
