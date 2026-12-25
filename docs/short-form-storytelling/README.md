@@ -55,6 +55,9 @@ The [Instagram reel writing skill](https://github.com/JakeSchincariol/instagram-
 The [public story loop caption](https://www.instagram.com/reel/Dgh0T2_KxNa/) describes stakes, a central question, a reversal and a rehook.
 We use this sequence as an optional writing technique.
 The skill makes no claim about addiction, neuroscience or guaranteed retention.
+[Theo's Reel on the impossible danger hook](https://www.instagram.com/reel/DdMzOxjunmw/) describes an apparent imminent crash that resolves into a visual illusion.
+The [toy train example](../../skills/short-form-storytelling/references/hooks.md#impossible-danger) adapts the idea for a safe demonstration and adds a replay so viewers can check their first impression.
+The creator's explanation of audience reactions remains a hypothesis.
 [Gump's trial workflow](https://gump.io/trial-reels) illustrates changing an opening and caption together.
 Keep the post caption fixed when the question is specifically about the opening.
 [Post Mortem](https://github.com/corbinsylk/post-mortem) illustrates matching a retention graph to the edit.

@@ -9,6 +9,7 @@ The first image can pose the entire question.
 | --- | --- | --- | --- |
 | Anticipation | Hold a full glass just above a paper bridge. | "Will one sheet hold this?" | Set it down, show the outcome and explain the fold. |
 | Visual surprise | Lift an apparently bent spoon halfway out of water. | "Watch where the bend goes." | Show the straight spoon and trace what the light does. |
+| Impossible danger | Two toy trains approach what looks like a single crossing. | "Will they collide?" | Reveal the bridge, then replay the crossing to show which train passes underneath. |
 | Stitch | Cut from a real ball leaving your hand to a drawn ball continuing the same arc. | "Which way is the force pointing up here?" | Freeze at the top and show gravity, stating the assumptions. |
 | Curiosity | Cover the last line on an itemized receipt. | "Which charge put us over budget?" | Uncover the line and add it up. |
 | Contradiction | Two identical clocks show different dates. | "These are both right. How?" | Locate each clock and show the same instant across midnight. |
@@ -23,6 +24,26 @@ Check the actual result before promising it.
 For a stitch, use original or cleared shots and carry one action, direction or shape across the cut.
 Keep the viewer oriented if the second shot is a diagram or simulation.
 A native remix, a third-party clip and its soundtrack each need their own permission where applicable.
+
+## Impossible danger
+
+Use this when the same scene supports a worrying prediction and a harmless explanation.
+Choose a model, an obvious animation or another safe setup.
+Never stage a real hazard or pass off an illusion as an actual emergency.
+
+1. **Make the risk legible on mute.** Show both toy trains from directly above, moving toward the same spot.
+   Leave a clue in view, such as a shadow under the raised track.
+2. **Let the viewer predict.** Ask "Will they collide?" and give the trains time to approach.
+   Keep the bridge label off screen for now.
+3. **Show the relief.** As the trains meet, move the camera down to show the red train crossing above the blue one.
+   Keep both moving along their original paths so the viewer can rule out a last-second stop.
+4. **Explain the illusion.** Replay the overhead view and point out the shadow.
+   "From above, the tracks look like they meet. See the shadow? The red track runs over the blue one."
+   After the answer, an optional discussion prompt is "What gave the bridge away for you?"
+
+Check the reveal at normal speed.
+If a viewer thinks the editor swapped the trains, show the change of angle in one continuous shot.
+If the trick could introduce an unrelated topic just as easily, choose an opening tied to the actual problem.
 
 ## Compare openings for one story
 

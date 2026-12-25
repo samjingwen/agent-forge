@@ -85,6 +85,10 @@ For example, try a choice, an unexpected consequence and a demonstration.
 Give each a distinct first image and a specific unanswered question.
 Show the problem before naming the technique that solves it.
 
+If a harmless illusion makes a mishap look imminent, try the [impossible danger hook](references/hooks.md#impossible-danger).
+Let viewers predict the mishap, see the safe outcome and check the clue that explains it.
+Skip this option when the apparent danger would misrepresent real events or distract from the lesson.
+
 1. **Visual:** Put the test, object or surprising result in frame immediately.
    Show what changes, where to look and what a muted viewer can infer.
 2. **Spoken:** Write a natural line that could be said in one breath.
